@@ -31,6 +31,8 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
       - uses: totto2727-org/monorepo/.github/actions/setup-typescript@main
+      - name: Prepare local SQL analysis database
+        run: vp run db:prepare
       - name: Check container build prerequisites
         run: |
           docker info

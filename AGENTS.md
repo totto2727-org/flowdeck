@@ -34,9 +34,9 @@ The application uses Effect 4, Effront, shadcn/ui, Cloudflare Workers, Durable O
 - `src/core/feature/workflow/`: shared workflow values, graph projection, Machine execution, typed SQL persistence, and the `Workflows` service contract.
 - `src/core/feature/workflow/rpc/`: the application-specific workflow wire protocol, RFC 9457 profile, and sanitized RPC boundaries.
 - `src/core/feature/workflow/services/failures.ts`: aggregate application failures; domain constructors must not depend on transport types.
-- `schema/`: Atlas Pro schema definitions, including tables, constraints, indexes, and triggers.
 - `src/core/feature/workflow/services/queries/`: one Reylo-typed SQL statement per file.
-- `migrations/`: maintained D1 schema migrations.
+- `migrations/`: versioned SQL and the sole schema source for D1 and query analysis.
+- `scripts/prepare-analysis-db.ts`: replay migrations into a disposable local SQLite database for Reylo.
 - `alchemy.ts` and `alchemy.run.ts`: all application resources in one project.
 - `vite.config.ts`: canonical development and validation tasks.
 - `src/user-land/resources.ts`: installed deployment resources, re-exported by `alchemy.ts`.
@@ -65,8 +65,6 @@ Use `vp install --frozen-lockfile` to install the locked dependencies.
 Use `vp run dev` for the local Alchemy application, `vp run check` for format and typed lint, `vp run test` for tests, and `vp run ci` for the complete configured checks.
 Declare every task as an object with `command`; use an empty command and `dependsOn` for `check` and `fix` aggregators.
 Keep task caching enabled by default and document any necessary exception.
-Keep schema input and development-database settings in `atlas.hcl`, not in task command arguments.
-Authenticate Atlas Pro locally with `atlas login` for migration generation.
 Use the standard Alchemy Cloudflare credentials when required.
 `alchemy.run.ts` selects `localState()` for local development and the official Cloudflare state backend for remote deployment through `ALCHEMY_DEV` at the entry point, separate from workflow data in D1.
 A backend configuration change does not migrate existing local infrastructure state.
@@ -137,22 +135,20 @@ Its D1 batch covers checkpoints and request receipts, not MessageStorage emissio
 Keep workflow domain modules independent from services and transport; aggregate cross-boundary failures at the application service boundary.
 The compiler-backed tests in `tests/feature-boundaries.test.ts` enforce these import boundaries.
 Use explicitly named modules instead of `index.ts` by default.
-Use Atlas Pro HCL for SQLite tables, constraints, indexes, and triggers, with generated SQL migrations consumed by Alchemy.
-Keep Atlas-generated migrations unchanged by default.
-Correct the HCL source and regenerate instead of patching SQL.
-This application is undeployed: keep one generated initial migration rather than compatibility migrations.
-After deployment, keep applied migrations immutable and generate new migrations for schema changes.
+Use SQL migrations as the only schema source for SQLite tables, constraints, indexes, and triggers.
+This application is undeployed: keep one initial migration rather than compatibility migrations.
+After deployment, keep applied migrations immutable and append new migrations for schema changes.
+Use timestamped filenames and name order in both Reylo Migrate and Alchemy. Do not add a separate schema snapshot or a Reylo lockfile with a different replay order.
+Alchemy owns D1 application and its migration history. Do not point Reylo Migrate at D1.
 Use Reylo Content Mapper SQL imports for typed queries, not handwritten table interfaces or a query builder.
-Keep schema analysis local: Reylo reads `schema/schema.hcl` directly through the fork's HCL schema source, without Atlas preparation or database files.
-Reylo parses native HCL directly through the maintained HashiCorp source port and analyzes a static SQLite schema in the published upstream native engine child process.
-Do not add Atlas subprocesses, Go runtime calls, or file-backed databases to SQL import analysis.
-Atlas is reserved for migration generation, HCL formatting, and definition validation.
-Use Atlas CLI tasks only for migration creation and validation with `--dev-url "sqlite://dev?mode=memory"`, never `schema apply` or a file-backed development database.
+Run `vp run db:prepare` before directly invoking tools that analyze SQL imports, including the editor.
+The canonical tasks rebuild `.reylo/analysis.sqlite` from empty before analysis, without D1 credentials.
+Do not cache `db:prepare`: its output is a local, untracked file and must exist on a clean checkout.
+Select `reylo-migrate.yaml` with `REYLO_CONFIG` only for the upstream CLI. The fork uses `.reylo.yaml`.
 Use `vp run check` for complete TypeScript 7.1 Content Mapper checking plus Vite+ format and type-aware lint.
 The `check:tsc` task is temporary: Vite+ 1.4.0 cannot load this project's SQL Content Mappers.
 Remove that task, its dependency, and the `typeCheck: false` opt-out when `vp check` supports them.
-Use `fix` for Atlas HCL formatting and `check` for definition validation with an in-memory development database.
-Keep existing `check` and `test` task names; do not add automatic migration checksum or schema drift validation.
+Use `check` to verify replay and typed SQL, and `test` to verify application behavior on the migrated D1 binding.
 Use the published `@totto2727/reylo` and `@totto2727/reylo-sqlite` packages at matching versions.
 Do not replace registry dependencies with package links, Reylo patches, or fork checkout/build steps in CI.
 Use `@totto2727/reylo/effect` with an Alchemy-backed `QueryExecutor` Layer composed at each runtime root.

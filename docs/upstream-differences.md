@@ -11,16 +11,9 @@
 - Temporary release-age exception: only the two scoped `0.7.1` packages are excluded from the 24-hour wait, with a removal TODO in `pnpm-workspace.yaml`. Other dependencies retain the waiting period.
 - Setup and acceptance limits: see [database workflow](database.md).
 
-## Local HCL schema source
-
-- Purpose: infer SQL query inputs and results directly from `schema/schema.hcl`, without opening a host analysis database.
-- Affected areas: the fork's project source resolution, analysis and mapper paths, and HCL evaluation adapter.
-- Configuration: `.reylo.yaml` uses `direct_url: hcl:./schema/schema.hcl`.
-- Implementation boundary: the native HCL parser port reads the local source, and the static Atlas SQLite adapter supplies DDL catalog rows directly to the existing Reylo engine. It opens no Node SQLite database and performs no host SQL execution. The engine's existing embedded SQLite parser and internal schema replay remain unchanged.
-- Parser provenance: HashiCorp HCL v2.25.0 at `00057cf06d7b38a3f89e6e54d622eee98322b314`, with MPL-2.0 notices and scoped upstream parser/scanner regressions retained inside the fork.
-- Semantic scope: static SQLite schema declarations only, with unsupported HCL evaluation, declarations, and invalid references rejected explicitly.
-- Operational impact: SQL import analysis needs no Atlas executable, Go runtime, D1 credentials, remote database, host database, schema apply task, or `.db` file. HCL parsing runs in JavaScript; schema analysis runs in the upstream native engine child process. HCL content hashes replace database fingerprint queries. Static inference uses the embedded engine's built-in functions and does not establish a live D1 function allowlist. Atlas remains limited to migration management, HCL formatting, and definition validation.
-- Classification: this is a build-time schema-source customization, not a deployment customization or a runtime SQL execution change.
+Flowdeck does not use the fork's HCL input.
+The upstream `reylo@0.10.0` CLI replays SQL migrations into the local SQLite file read by the fork.
+The CLI is a development dependency, not part of the Worker runtime.
 
 ## Effect execution and native D1 atomic writes
 
