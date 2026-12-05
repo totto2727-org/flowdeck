@@ -1,4 +1,3 @@
-# Reylo evaluates HCL locally and analyzes its schema in memory. Never use a remote D1 URL.
-direct_url: hcl:./schema/schema.hcl
+direct_url: file:./.reylo/analysis.sqlite
 cli:
   include: ['src/**/*.sql']

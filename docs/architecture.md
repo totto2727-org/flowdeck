@@ -135,8 +135,8 @@ External storage and service failures use `ExternalError` with required operatio
 Domain rejections such as `Conflict` and `InvalidSnapshot` have no optional cause field.
 The HTTP boundary returns safe messages rather than external causes, retaining 500 for storage failures and 502 for service failures.
 State-dependent fields belong to explicit tagged variants; optional properties are reserved for genuinely optional metadata.
-Atlas HCL defines SQLite tables, checks, foreign keys, and indexes.
-Reylo Content Mapper infers query input and result types directly from the local HCL schema.
+Versioned SQL defines SQLite tables, checks, foreign keys, indexes, and triggers.
+Reylo Content Mapper infers query input and result types from a local SQLite database rebuilt from that SQL.
 `D1StoreLive` obtains Alchemy's Effect-native database client through Context and Layer composition.
 Reylo supplies checked SQL and parameter encoding; Alchemy owns prepared statement execution and atomic batches.
 D1 `batch` provides atomic receipt, checkpoint, and event writes; independent query calls do not provide that transaction.
@@ -247,10 +247,8 @@ An identical command can receive its previous receipt even after later revisions
 State and events therefore have one commit boundary.
 Run detail reads use a revision-bounded event prefix so a newer transition cannot attach newer events to an older snapshot.
 The shared DB is canonical for integration Worker and DO reads.
-Atlas Pro generates SQL migrations from the HCL definitions in `schema/`.
-Keep the generated SQL unchanged by default.
-The undeployed application uses one initial migration.
-After deployment, keep applied migrations immutable and generate new migrations for schema changes.
+The undeployed application uses one SQL baseline for both Reylo analysis and Alchemy D1 deployment.
+After deployment, keep applied migrations immutable and append new migrations for schema changes.
 
 ## Start and recovery
 
@@ -364,7 +362,7 @@ Production DNS, Access admission, and deployment behavior require a separate aut
 - [D1 atomic batch API](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch)
 - [Cloudflare Access for Workers](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/non-http/cloudflare-workers/)
 - [Reylo SQL Content Mapper](https://reylo.dev/#setup)
-- [Atlas SQLite schema management](https://atlasgo.io/getting-started/)
+- [Reylo Migrate and Cloudflare D1](https://reylo.dev/docs/d1#migrations)
 - [Vite+ migration and toolchain overrides](https://viteplus.dev/guide/migrate)
 
 The toolchain starts from `template/vite-plus-app` revision `f0b8dffb085518d10cd42729a10c11de08a1736b`.

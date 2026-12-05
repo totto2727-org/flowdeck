@@ -30,7 +30,7 @@ For agent-assisted coding tasks, see [Pi development setup and limits](docs/deve
 | Alchemy Cloudflare credentials                    | Access the intended Cloudflare account.                            |
 | Alchemy Cloudflare state store                    | Store remote deployment state; local development uses local state. |
 | `FLOWDECK_ACCESS_POLICY_ID` for remote deployment | Reference the existing Pulumi-managed SAML Access policy.          |
-| Published Reylo packages from the lockfile        | Analyze SQL imports against the HCL schema.                        |
+| Published Reylo packages from the lockfile        | Replay SQL migrations locally and infer types for SQL imports.     |
 
 Pi tasks also require Docker and configured inference access.
 See the [Pi prerequisites](docs/development-sandbox.md) before starting a task.

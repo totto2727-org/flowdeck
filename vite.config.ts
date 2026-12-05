@@ -59,20 +59,32 @@ export default defineConfig({
           'docker build --target sandbox -t ghcr.io/totto2727-org/flowdeck/sandbox-base:latest -f sandbox/Dockerfile sandbox',
         cache: false,
       },
+      'db:prepare': { command: 'node scripts/prepare-analysis-db.ts', cache: false },
       dev: {
         command:
           'node --import @totto2727/reylo/register node_modules/alchemy/bin/cli.js dev --config alchemy.run.ts --no-input',
         cache: false,
+        dependsOn: ['db:prepare'],
       },
       // Temporary: remove this task when vp check supports SQL Content Mappers.
-      'check:tsc': { command: 'tsc --noEmit --runExternalCode' },
-      'check:atlas': { command: 'atlas schema validate --env schema' },
-      'check:vp': { command: 'vp check' },
-      check: { command: '', dependsOn: ['check:vp', 'check:tsc', 'check:atlas'] },
-      'fix:atlas': { command: 'atlas schema fmt atlas.hcl schema' },
-      'fix:vp': { command: 'vp check --fix' },
-      fix: { command: '', dependsOn: ['fix:vp', 'fix:atlas'] },
-      test: { command: 'vp test run' },
+      'check:tsc': {
+        command: 'tsc --noEmit --runExternalCode',
+        cache: { input: [{ auto: true }, 'migrations/**'] },
+        dependsOn: ['db:prepare'],
+      },
+      'check:vp': {
+        command: 'vp check',
+        cache: { input: [{ auto: true }, 'migrations/**'] },
+        dependsOn: ['db:prepare'],
+      },
+      check: { command: '', dependsOn: ['check:vp', 'check:tsc'] },
+      'fix:vp': { command: 'vp check --fix', dependsOn: ['db:prepare'] },
+      fix: { command: '', dependsOn: ['fix:vp'] },
+      test: {
+        command: 'vp test run',
+        cache: { input: [{ auto: true }, 'migrations/**'] },
+        dependsOn: ['db:prepare'],
+      },
       e2e: {
         command: 'playwright test --config tests/e2e/playwright.config.ts',
       },
