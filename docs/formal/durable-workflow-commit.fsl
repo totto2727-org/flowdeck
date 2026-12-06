@@ -1,0 +1,303 @@
+fsl 5
+
+// One seeded run, two callers, representative command bodies, and up to two events per command.
+// The command discriminator represents equality of the encoded command, not just of its commit ID.
+spec DurableWorkflowCommit {
+  enum Caller {
+    Left, Right
+  }
+
+  enum CommitKey {
+    FirstKey, RivalKey, RetryKey, FinishKey, LateKey
+  }
+
+  enum Command {
+    NoCommand, First, ChangedFirst, Rival, Collides, Reuses, Finish, Late
+  }
+
+  enum EventKey {
+    FirstEvent, RivalEvent, RetryEvent, LateEvent
+  }
+
+  enum Reply {
+    Idle, BatchSucceeded, Conflict, Acknowledged, Lost
+  }
+
+  type Revision = 0..4
+  type Sequence = 0..5
+  type EventCount = 0..2
+
+  struct Receipt {
+    command: Command, revision: Revision, firstSequence: Sequence, eventCount: EventCount
+  }
+
+  struct Delivery {
+    command: Command, reply: Reply, observedRevision: Revision, replay: Bool
+  }
+
+  def key(c: Command) =
+    if c == First or c == ChangedFirst then FirstKey
+    else if c == Rival then RivalKey
+    else if c == Collides or c == Reuses then RetryKey
+    else if c == Finish then FinishKey else LateKey
+
+  def expected(c: Command) =
+    if c == Late then 2 else if c == Collides or c == Reuses or c == Finish then 1 else 0
+
+  def includes(c: Command, e: EventKey) =
+    ((c == First or c == ChangedFirst or c == Collides) and e == FirstEvent) or
+    (c == Rival and e == RivalEvent) or
+    ((c == Collides or c == Reuses) and e == RetryEvent) or
+    (c == Late and e == LateEvent)
+
+  // Collides stages RetryEvent before reaching the already committed FirstEvent.
+  def offset(c: Command, e: EventKey) = if c == Collides and e == FirstEvent then 1 else 0
+  def eventCountOf(c: Command) = if c == Collides then 2 else if c == NoCommand or c == Finish then 0 else 1
+  def emptyReceipt() = Receipt {
+    command: NoCommand, revision: 0, firstSequence: 0, eventCount: 0
+  }
+
+  def emptyDelivery() = Delivery {
+    command: NoCommand, reply: Idle, observedRevision: 0, replay: false
+  }
+
+  // SRC: schema/schema.hcl (runs, run_states, commit_receipts and run_events).
+  state {
+    runRevision: Revision,
+    stateRevision: Revision,
+    lastSequence: Sequence,
+    snapshot: Command,
+    terminalRun: Bool,
+    receipts: Map<CommitKey, Receipt>,
+    eventCommands: Map<EventKey, Command>,
+    eventSequences: Map<EventKey, Sequence>,
+    calls: Map<Caller, Delivery>,
+    acks: Map<Caller, Receipt>
+  }
+
+  init {
+    runRevision = 0
+    stateRevision = 0
+    lastSequence = 0
+    snapshot = NoCommand
+    terminalRun = false
+    forall k: CommitKey {
+      receipts[k] = emptyReceipt()
+    }
+
+    forall e: EventKey {
+      eventCommands[e] = NoCommand eventSequences[e] = 0
+    }
+
+    forall w: Caller {
+      calls[w] = emptyDelivery() acks[w] = emptyReceipt()
+    }
+  }
+
+  // SRC: d1-store-commit.ts:prepareCommit and makeCommit, and schema/triggers.hcl:commit_revision_guard.
+  // A successful native D1 batch is one observable step. Its ACK is a later read.
+  @requirement("MODEL-COMMIT-001", "Apply a fresh atomic D1 batch")
+  action commitBatch(w: Caller, c: Command) {
+    requires calls[w].reply != BatchSucceeded
+    requires c != NoCommand
+    requires receipts[key(c)].command == NoCommand
+    requires not terminalRun
+    requires expected(c) == runRevision and expected(c) == stateRevision
+    requires forall e: EventKey {
+      not includes(c, e) or eventCommands[e] == NoCommand
+    }
+
+    let nextRevision = expected(c) + 1
+    let first = lastSequence + 1
+    receipts[key(c)] = Receipt {
+      command: c, revision: nextRevision, firstSequence: first, eventCount: eventCountOf(c)
+    }
+
+    runRevision = nextRevision
+    stateRevision = nextRevision
+    snapshot = c
+    terminalRun = c == Finish
+    lastSequence = lastSequence + eventCountOf(c)
+    forall e: EventKey {
+      if includes(c, e) {
+        eventCommands[e] = c
+        eventSequences[e] = first + offset(c, e)
+      }
+    }
+
+    calls[w] = Delivery {
+      command: c, reply: BatchSucceeded, observedRevision: 0, replay: false
+    }
+  }
+
+  // SRC: queries/insert-receipt.sql, update-run.sql, update-state.sql and insert-event.sql.
+  @requirement("MODEL-COMMIT-002", "Replay an exact command without updating committed rows")
+  action replayBatch(w: Caller, c: Command) {
+    requires calls[w].reply != BatchSucceeded
+    requires c != NoCommand
+    requires receipts[key(c)].command == c
+    calls[w] = Delivery {
+      command: c, reply: BatchSucceeded, observedRevision: 0, replay: true
+    }
+
+    ensures runRevision == old(runRevision)
+  }
+
+  // SRC: schema/triggers.hcl (reused ID and revision guards); schema/schema.hcl (event ID primary key).
+  // A rejection after staging rows in D1 leaves none of those changes visible.
+  @requirement("MODEL-COMMIT-003", "Reject a conflict without committing any rows")
+  action rejectBatch(w: Caller, c: Command) {
+    requires calls[w].reply != BatchSucceeded
+    requires c != NoCommand
+    requires receipts[key(c)].command != c
+    requires receipts[key(c)].command != NoCommand or terminalRun or
+    expected(c) != runRevision or expected(c) != stateRevision or
+    exists e: EventKey {
+      includes(c, e) and eventCommands[e] != NoCommand
+    }
+
+    calls[w] = Delivery {
+      command: c, reply: Conflict, observedRevision: runRevision, replay: false
+    }
+
+    ensures runRevision == old(runRevision)
+  }
+
+  // SRC: d1-store-commit.ts:makeCommit and queries/get-ack.sql.
+  @requirement("MODEL-COMMIT-004", "Return the persisted receipt after the batch")
+  action acknowledge(w: Caller) {
+    requires calls[w].reply == BatchSucceeded
+    let c = calls[w].command
+    acks[w] = receipts[key(c)]
+    calls[w] = Delivery {
+      command: c, reply: Acknowledged, observedRevision: runRevision, replay: calls[w].replay
+    }
+  }
+
+  // ASSUME-LOSS: A caller may stop waiting before reading its ACK. Only its delivery state is lost.
+  @requirement("MODEL-COMMIT-005", "Drop the reply while keeping the D1 batch")
+  action loseReply(w: Caller) {
+    requires calls[w].reply == BatchSucceeded
+    calls[w].reply = Lost
+  }
+
+  @requirement("MODEL-COMMIT-006", "Run and snapshot share the winning revision")
+  invariant CheckpointMatchesRun {
+    stateRevision == runRevision and
+    (if runRevision == 0 then snapshot == NoCommand else
+    snapshot != NoCommand and receipts[key(snapshot)].command == snapshot and
+    receipts[key(snapshot)].revision == runRevision)
+  }
+
+  @requirement("MODEL-COMMIT-007", "Each committed revision belongs to a single receipt")
+  invariant RevisionsMatchReceipts {
+    runRevision == sum(k: CommitKey of 1 where receipts[k].command != NoCommand) and
+    forall k: CommitKey {
+      receipts[k].command != NoCommand =>
+      receipts[k].revision == expected(receipts[k].command) + 1 and receipts[k].revision <= runRevision and
+      forall j: CommitKey {
+        receipts[j].command != NoCommand and j != k => receipts[j].revision != receipts[k].revision
+      }
+    }
+  }
+
+  @requirement("MODEL-COMMIT-008", "Every receipt owns its complete ordered event batch")
+  invariant CompleteEventBatches {
+    lastSequence == sum(k: CommitKey of receipts[k].eventCount) and
+    lastSequence == sum(e: EventKey of 1 where eventCommands[e] != NoCommand) and
+    forall k: CommitKey {
+      receipts[k].command != NoCommand => receipts[k].eventCount == eventCountOf(receipts[k].command) and
+      receipts[k].firstSequence == 1 + sum(j: CommitKey of receipts[j].eventCount where receipts[j].revision < receipts[k].revision) and
+      forall e: EventKey {
+        includes(receipts[k].command, e) => eventCommands[e] == receipts[k].command and
+        eventSequences[e] == receipts[k].firstSequence + offset(receipts[k].command, e)
+      }
+    }
+
+    and
+    forall e: EventKey {
+      eventCommands[e] != NoCommand => includes(eventCommands[e], e) and eventSequences[e] > 0 and
+      eventSequences[e] <= lastSequence and forall other: EventKey {
+        eventCommands[other] != NoCommand and e != other => eventSequences[e] != eventSequences[other]
+      }
+    }
+  }
+
+  @requirement("MODEL-COMMIT-009", "An exposed ACK has an exact committed receipt")
+  invariant AckMatchesReceipt {
+    forall w: Caller {
+      calls[w].reply == Acknowledged => calls[w].command != NoCommand and
+      receipts[key(calls[w].command)].command == calls[w].command and
+      acks[w] == receipts[key(calls[w].command)] and acks[w].revision <= calls[w].observedRevision
+    }
+  }
+
+  @requirement("MODEL-COMMIT-010", "The receipt returned to a replay does not change")
+  trans OriginalReceiptsRemain {
+    forall k: CommitKey {
+      old(receipts[k].command) != NoCommand => receipts[k] == old(receipts[k])
+    }
+  }
+
+  @requirement("MODEL-COMMIT-011", "A terminal run admits no fresh commit")
+  trans FrozenAfterTerminal {
+    old(terminalRun) => terminalRun and runRevision == old(runRevision) and snapshot == old(snapshot)
+  }
+
+  @requirement("MODEL-COMMIT-012", "A step that leaves the revision unchanged cannot alter the durable rows")
+  trans NoWriteWithoutRevision {
+    runRevision == old(runRevision) => stateRevision == old(stateRevision) and
+    lastSequence == old(lastSequence) and snapshot == old(snapshot) and terminalRun == old(terminalRun) and
+    forall k: CommitKey {
+      receipts[k] == old(receipts[k])
+    }
+
+    and
+    forall e: EventKey {
+      eventCommands[e] == old(eventCommands[e]) and eventSequences[e] == old(eventSequences[e])
+    }
+  }
+
+  @requirement("MODEL-COMMIT-013", "Read the original ACK after a later commit")
+  reachable DelayedOldAck {
+    calls[Left].reply == Acknowledged and calls[Left].observedRevision == 2 and acks[Left].revision == 1
+  }
+
+  @requirement("MODEL-COMMIT-019", "Prefer the original receipt to a stale revision conflict")
+  reachable StaleReplayAcknowledged {
+    calls[Left].reply == Acknowledged and calls[Left].replay and
+    calls[Left].observedRevision == 2 and acks[Left].revision == 1
+  }
+
+  @requirement("MODEL-COMMIT-020", "A lost reply leaves the batch durable")
+  reachable LostReplyPreservesCommit {
+    calls[Left].reply == Lost and calls[Left].command == First and receipts[FirstKey].command == First
+  }
+
+  @requirement("MODEL-COMMIT-014", "Reject a batch whose later event conflicts")
+  reachable LaterEventConflict {
+    calls[Left].reply == Conflict and calls[Left].command == Collides and
+    eventCommands[FirstEvent] == First and receipts[RetryKey].command == NoCommand
+  }
+
+  @requirement("MODEL-COMMIT-015", "The rejected batch leaves its commit key and first event available")
+  reachable ReuseRolledBackKey {
+    calls[Left].reply == Conflict and calls[Left].command == Collides and calls[Left].observedRevision == 1 and
+    eventCommands[FirstEvent] == First and receipts[RetryKey].command == Reuses
+  }
+
+  @requirement("MODEL-COMMIT-016", "Reject a changed command with an existing commit ID")
+  reachable ChangedReplayRejected {
+    receipts[FirstKey].command == First and calls[Left].reply == Conflict and calls[Left].command == ChangedFirst
+  }
+
+  @requirement("MODEL-COMMIT-017", "Reject the stale writer after another command wins")
+  reachable CompetingWriterRejected {
+    receipts[FirstKey].command == First and calls[Right].reply == Conflict and calls[Right].command == Rival
+  }
+
+  @requirement("MODEL-COMMIT-018", "Return the stored ACK for a replay after termination")
+  reachable TerminalReplayAcknowledged {
+    terminalRun and calls[Left].reply == Acknowledged and calls[Left].replay and acks[Left].command == Finish
+  }
+}
