@@ -1,6 +1,7 @@
 import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
 import { defineQuery } from '@totto2727/reylo'
+import type { QueryExecutor } from '@totto2727/reylo/effect'
 import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect, Layer } from 'effect'
 import { Miniflare } from 'miniflare'
@@ -49,17 +50,25 @@ export const makeD1TestDatabases = Effect.gen(function* () {
   return { database, otherDatabase }
 })
 
-export const clientFor = (binding: D1Binding['Service']): Effect.Effect<D1Client['Service']> => {
-  const bindingLayer = Layer.succeed(D1Binding, binding)
-  const clientLayer = NativeD1Client.pipe(Layer.provide(bindingLayer))
-  return D1Client.pipe(Effect.provide(clientLayer))
+const acquireD1Service = <A, E>(
+  service: Effect.Effect<A, E, D1Client | QueryExecutor>,
+  client: Layer.Layer<D1Client>,
+): Effect.Effect<A, E> => {
+  // oxlint-disable-next-line rules/no-effect-provide -- Native and instrumented test clients must be shared by query preparation and Reylo execution.
+  const runtime = Layer.provideMerge(AlchemyQueryExecutorLive, client)
+  // oxlint-disable-next-line rules/no-effect-provide -- The fixture captures services from this isolated D1 runtime before a test supplies a conflicting caller context.
+  return Effect.provide(service, runtime)
 }
 
-export const queriesFor = (client: D1Client['Service']): Effect.Effect<Effect.Success<typeof makeD1Queries>> => {
-  const clientLayer = Layer.succeed(D1Client, client)
-  const dependencies = AlchemyQueryExecutorLive.pipe(Layer.provideMerge(clientLayer))
-  return makeD1Queries.pipe(Effect.provide(dependencies))
+export const clientFor = (binding: D1Binding['Service']): Effect.Effect<D1Client['Service']> => {
+  const native = Layer.succeed(D1Binding, binding)
+  // oxlint-disable-next-line rules/no-effect-provide -- Bind the native client to the test-selected Workerd D1 database, independently of the ambient Worker.
+  const client = Layer.provide(NativeD1Client, native)
+  return acquireD1Service(D1Client, client)
 }
+
+export const queriesFor = (client: D1Client['Service']): Effect.Effect<Effect.Success<typeof makeD1Queries>> =>
+  acquireD1Service(makeD1Queries, Layer.succeed(D1Client, client))
 
 export const makeQueriesWithAlternate = Effect.gen(function* () {
   const { database, otherDatabase } = yield* makeD1TestDatabases
