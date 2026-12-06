@@ -1,8 +1,8 @@
+import type { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { PiHarness } from 'agents/harness/pi'
 import { ROOT_SESSION } from 'agents/harness/pi'
-import type { DurableObjectState } from 'alchemy/Cloudflare/Workers'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
-import { Array, Data, Effect, Result, Schema, Semaphore } from 'effect'
+import { Array, Data, Effect, Option, Result, Schema, Semaphore } from 'effect'
 
 import { CommandId, SessionId } from '@/core/feature/pi/model'
 import type { Session, TurnReceipt } from '@/core/feature/pi/model'
@@ -41,17 +41,18 @@ const makeTurnOperations = (harness: PiHarness): Pick<Sandbox, 'getTurn' | 'subm
     Effect.gen(function* () {
       const pending = yield* sandboxIO(async () => harness.pending({ session: ROOT_SESSION }))
       if (Array.some(pending, (operation) => operation.operationId === commandId)) {
-        return { commandId, status: 'running' } satisfies TurnReceipt
+        return Option.some({ commandId, status: 'running' } satisfies TurnReceipt)
       }
       const result = yield* sandboxIO(async () => harness.wait(commandId, { session: ROOT_SESSION }))
       if (result.reason === 'not_found') {
-        // oxlint-disable-next-line unicorn/no-null -- PiSandbox uses null for an authoritative turn_not_found reply.
-        return null
+        return Option.none()
       }
       const receivedId = yield* validateCommandId(result.operationId)
-      return result.status === 'done'
-        ? ({ commandId: receivedId, status: 'completed', text: result.text ?? '' } satisfies TurnReceipt)
-        : ({ commandId: receivedId, error: 'sdk_failure', status: 'failed' } satisfies TurnReceipt)
+      return Option.some<TurnReceipt>(
+        result.status === 'done'
+          ? { commandId: receivedId, status: 'completed', text: result.text ?? '' }
+          : { commandId: receivedId, error: 'sdk_failure', status: 'failed' },
+      )
     }),
   submitTurn: (_runId, input) =>
     Effect.gen(function* () {

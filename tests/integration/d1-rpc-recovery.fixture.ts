@@ -1,8 +1,7 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
-import type { Crypto } from 'effect'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
+import { vi } from '@effect/vitest'
 import { Data, Effect, Layer } from 'effect'
-import { vi } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import { makeWorkflowRegistry } from '@/bridge/workflow/user-land/feature/registration'
 import { WorkflowBinding } from '@/bridge/workflow/user-land/feature/workflow-binding'
@@ -35,11 +34,11 @@ export const withRegistry = <A, E, R>(
   operation: Effect.Effect<A, E, R>,
   store: StoreService,
   registry: typeof WorkflowRegistry.Service,
-): Effect.Effect<A, E, Exclude<R, Store | WorkflowRegistry | Crypto.Crypto>> => {
+): Effect.Effect<A, E, Exclude<R, Store | WorkflowRegistry | SecureRandom.SecureRandom>> => {
   const services = Layer.mergeAll(
     Layer.succeed(Store, store),
     Layer.succeed(WorkflowRegistry, registry),
-    BrowserCrypto.layer,
+    SecureRandom.layerWebCrypto,
   )
   return operation.pipe(Effect.provide(services))
 }

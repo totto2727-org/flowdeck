@@ -1,4 +1,4 @@
-import { AI } from 'alchemy/Cloudflare/Workers'
+import { AI } from '@alchemy.run/cloudflare/Workers'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 

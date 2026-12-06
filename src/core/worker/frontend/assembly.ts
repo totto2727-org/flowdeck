@@ -1,10 +1,9 @@
-import { WorkerEnvironment, WorkerExecutionContext } from 'alchemy/Cloudflare/Workers'
+import { WorkerEnvironment, WorkerExecutionContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntime'
 import { Context, Effect, Layer, Predicate, Result, Schema } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 
 import { frontendAuthorization } from '@/core/worker/frontend/feature/authorization'
 import { ControlApi, makeControlApi } from '@/core/worker/frontend/feature/control-api'
-import { makeWebWorker, WebWorker } from '@/core/worker/frontend/feature/worker'
 import { HttpStatus } from '@/share/feature/http/status'
 
 import { AccessDenied, authorizeAccess } from './access-auth.ts'
@@ -42,17 +41,13 @@ export class FrontendAdmission extends Context.Service<
   Effect.Success<typeof makeFrontendAdmission>
 >()('flowdeck/FrontendAdmission') {}
 
-type ControlBindingFields = Readonly<{ fetch: (request: Request) => Promise<Response> }>
-
-// oxlint-disable-next-line typescript/no-empty-object-type, typescript/no-empty-interface -- Preserve the native Fetcher interface and its structural extensions.
-export interface ControlBinding extends ControlBindingFields {}
-const ControlEnvironment = Schema.Struct({
-  CONTROL: Schema.declare(
-    // oxlint-disable-next-line rules/no-type-predicate -- The native Fetcher keeps its prototype and receiver. Validate the method without copying the binding into a struct.
-    (input): input is ControlBinding =>
-      Predicate.isObject(input) && Predicate.hasProperty(input, 'fetch') && Predicate.isFunction(input.fetch),
-  ),
-})
+type NativeFetcherShape = Readonly<{ fetch: (request: Request) => Promise<Response> }>
+export const NativeFetcher = Schema.declare(
+  // oxlint-disable-next-line rules/no-type-predicate -- Keep the native Fetcher receiver rather than copying the method.
+  (input): input is NativeFetcherShape =>
+    Predicate.isObject(input) && Predicate.hasProperty(input, 'fetch') && Predicate.isFunction(input.fetch),
+)
+const ControlEnvironment = Schema.Struct({ CONTROL: NativeFetcher })
 const decodeControlEnvironment = Schema.decodeUnknownResult(ControlEnvironment)
 
 /**
@@ -75,13 +70,8 @@ const nativeControlFetch = Layer.effect(FetchHttpClient.Fetch, makeControlFetch)
 const controlHttpClient = FetchHttpClient.layer.pipe(Layer.provide(nativeControlFetch))
 const controlApi = Layer.effect(ControlApi, makeControlApi).pipe(Layer.provide(controlHttpClient))
 const admission = Layer.effect(FrontendAdmission, makeFrontendAdmission)
-const requestDependencies = Layer.mergeAll(admission, controlApi)
-
-/** Builds the frontend graph per request using that request's native bindings. */
-export const FrontendRequestLayer = Layer.effect(WebWorker, makeWebWorker).pipe(Layer.provideMerge(requestDependencies))
+/** Build authorization and Control adapters with the current request's native bindings. */
+export const FrontendRequestLayer = Layer.mergeAll(admission, controlApi)
 
 const checkAdmission = FrontendAdmission.pipe(Effect.flatMap((service) => service.check))
-export const frontendRequest = WebWorker.pipe(
-  Effect.flatMap((worker) => worker.fetch),
-  frontendAuthorization(checkAdmission),
-)
+export const authorizeFrontend = frontendAuthorization(checkAdmission)

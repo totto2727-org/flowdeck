@@ -1,9 +1,9 @@
-import { live } from '@effect/vitest'
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
-import { Effect, Schema } from 'effect'
-import { expect, vi } from 'vite-plus/test'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
+import { expect, live, vi } from '@effect/vitest'
+import { Effect, Schema, String } from 'effect'
 
 import type { Workflows } from '@/core/feature/workflow/services/workflows'
+import { HttpStatus } from '@/share/feature/http/status'
 
 import {
   catalogPath,
@@ -23,6 +23,7 @@ const httpOk = 200
 const httpBadRequest = 400
 const httpForbidden = 403
 const httpBadGateway = 502
+const bodyLimit = 262_144
 const decodeVersion = Schema.decodeEffect(Schema.SemVerFromString)
 const textOrigin = { 'content-type': 'text/plain', origin: 'https://evil.example' }
 const loadCatalog = Effect.gen(function* () {
@@ -57,6 +58,25 @@ live.each([
     expect([read.status, resume.status]).toStrictEqual([httpBadRequest, httpBadRequest])
     expect(getRunDetail).not.toHaveBeenCalled()
     expect(resumeRun).not.toHaveBeenCalled()
+  }),
+)
+
+live('accepts a JSON request at the body limit and rejects a larger body without Content-Length', () =>
+  Effect.gen(function* () {
+    const createRun = vi.fn<Workflows['Service']['createRun']>(unavailable)
+    const request = yield* openApi({ ...unavailableWorkflows, createRun })
+    const boundaryBody = `${createBody}${String.repeat(bodyLimit - String.length(createBody))(' ')}`
+    const atLimit = yield* request(runsPath, { ...createRequest, body: boundaryBody })
+    expect(atLimit.status).toBe(httpBadGateway)
+    expect(createRun).toHaveBeenCalledOnce()
+
+    const oversized = yield* request(runsPath, { ...createRequest, body: `${boundaryBody} ` })
+    expect(oversized.status).toBe(HttpStatus.contentTooLarge)
+    expect(yield* responseJson(oversized)).toStrictEqual({
+      error: 'InvalidRequest',
+      message: 'The submitted workflow inputs are too large.',
+    })
+    expect(createRun).toHaveBeenCalledOnce()
   }),
 )
 

@@ -1,6 +1,5 @@
-import { layer } from '@effect/vitest'
+import { expect, layer } from '@effect/vitest'
 import { Array, Effect, Predicate } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { SourceOwnership } from './fixtures/source-ownership.ts'
 import type { SourceInventory } from './fixtures/source-ownership.ts'

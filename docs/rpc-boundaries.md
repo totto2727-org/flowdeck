@@ -181,9 +181,9 @@ Do not infer that every HTTP failure follows the RPC classification path.
 Transport, status, and success-body decoding failures become a new message-only `ControlError` with fixed retry guidance.
 Starting a run has a separate fixed failure message.
 It does not decode the Control error body or preserve its occurrence ID, and it does not add a failure log.
-[ServerFns](../src/core/worker/frontend/feature/server.ts) convert `ControlError` into an `{ ok: false, message }` result.
-[The initial page](../src/core/worker/frontend/feature/entry.effront.tsx) renders retry guidance for the same error.
-The original diagnostic trail therefore ends in service logs, not in the dashboard message.
+[Frontend routes](../src/core/worker/frontend/feature/effect-ui/routes.ts) return safe HTTP errors when Control fails.
+If a mutation result is uncertain, the frontend asks the user to check the dashboard before submitting again.
+The original diagnostic trail stays in service logs.
 
 ## Responsibilities and evidence
 
@@ -199,7 +199,7 @@ The test coverage listed here does not by itself establish deployment or live Pi
 | Apply the responder and decoder at actual Worker and DO entrypoints                             | [Integration Worker](../src/bridge/workflow/bridge/worker.ts), [Demo Worker and DO](../src/user-land/workflow/demo/worker.ts), [Development Worker and DO](../src/user-land/workflow/development/worker.ts) | [Native Worker service-binding fixture tests](../tests/rpc-boundary.test.ts)                                                                                                                         |
 | Log once before HTTP translation and preserve remote public classification                      | [HTTP operation logger](../src/share/feature/operation-logging.ts), [Control router](../src/core/worker/control/feature/router.ts)                                                                          | [Real router logging and conflict translation tests](../tests/integration/rpc-operation-logging.test.ts), [router RPC failure tests](../src/core/worker/control/feature/router-rpc-failures.test.ts) |
 | Reuse the Control HTTP handler without retaining a previous request's service binding           | [Control initialization](../src/core/worker/control/control.ts)                                                                                                                                             | [Construction without bindings and concurrent binding isolation](../src/core/worker/control/control.test.ts)                                                                                         |
-| Give the frontend validated domain values or fixed retry feedback                               | [ControlApi](../src/core/worker/frontend/feature/control-api.ts), [ServerFns](../src/core/worker/frontend/feature/server.ts)                                                                                | [HTTP client response and failure tests](../src/core/worker/frontend/feature/control-api.test.ts)                                                                                                    |
+| Give the frontend validated domain values or fixed retry feedback                               | [ControlApi](../src/core/worker/frontend/feature/control-api.ts), [native frontend routes](../src/core/worker/frontend/feature/effect-ui/routes.ts)                                                         | [HTTP client response and failure tests](../src/core/worker/frontend/feature/control-api.test.ts)                                                                                                    |
 
 ## Problem types
 

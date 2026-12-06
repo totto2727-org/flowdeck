@@ -1,5 +1,5 @@
+import type { PreparedStatement, QueryDatabaseClient } from '@alchemy.run/cloudflare/D1'
 import type { D1Result } from '@cloudflare/workers-types'
-import type { PreparedStatement, QueryDatabaseClient } from 'alchemy/Cloudflare/D1'
 import { Context } from 'effect'
 import type { Effect } from 'effect'
 

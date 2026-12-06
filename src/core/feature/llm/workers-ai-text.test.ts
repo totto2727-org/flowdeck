@@ -1,10 +1,9 @@
-import { live } from '@effect/vitest'
-import { Machine } from '@typeonce/effect-machine'
-import { AIBinding, WorkerEnvironment, WorkersAIError } from 'alchemy/Cloudflare/Workers'
-import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
+import { AIBinding, WorkerEnvironment, WorkersAIError } from '@alchemy.run/cloudflare/Workers'
+import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
 import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Data, Deferred, Effect, Exit, Fiber, Schema } from 'effect'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeWorkersAiText, WorkersAiText, WorkersAiTextModelSchema, workersAiTextModel } from './workers-ai-text.ts'
 
@@ -65,7 +64,7 @@ const machine = Machine.make({
 const stoppedText: WorkersAiText['Service'] = { generate: () => Effect.never }
 const runMachine = Effect.fn(function* (text: WorkersAiText['Service'], review: Review) {
   const run = Effect.gen(function* () {
-    const ref = yield* Machine.start(machine)
+    const ref = yield* LocalMachine.start(machine)
     yield* ref.join
     return yield* ref.state
   })
@@ -191,7 +190,7 @@ describe('machine invocation of workers AI', () => {
 
   live('ordinary Machine.resume reacquires a new text service and progresses from the saved invoke state', () =>
     Effect.gen(function* () {
-      const snapshot = yield* Machine.start(machine).pipe(
+      const snapshot = yield* LocalMachine.start(machine).pipe(
         Effect.flatMap((ref) => ref.state),
         Effect.scoped,
         Effect.provideService(WorkersAiText, stoppedText),
@@ -200,7 +199,7 @@ describe('machine invocation of workers AI', () => {
       const text = yield* makeText(vi.fn<Inference>().mockResolvedValue({ response: 'resumed' }))
       const review = vi.fn<Review>()
       const resume = Effect.gen(function* () {
-        const ref = yield* Machine.resume(machine, snapshot)
+        const ref = yield* LocalMachine.resume(machine, snapshot)
         yield* ref.join
         return yield* ref.state
       })

@@ -1,14 +1,11 @@
-// oxlint-disable-next-line rules/no-node-imports -- Vite requires a decoded native path for this filesystem fixture entry.
-import { fileURLToPath } from 'node:url'
-
 import { Array, Context, Data, Effect, Layer, Option, Predicate } from 'effect'
 import { Miniflare } from 'miniflare'
 import { build } from 'vite-plus'
 
 const WorkerShellFixtureError = Data.TaggedError('WorkerShellFixtureError')<{ message: string }>
 
-const entryFile = fileURLToPath(new URL('worker-shell.fixture.ts', import.meta.url))
-const outDir = fileURLToPath(new URL('../../../../tmp/worker-shell-build', import.meta.url))
+const entryFile = `${import.meta.dirname}/worker-shell.fixture.ts`
+const outDir = `${import.meta.dirname}/../../../../tmp/worker-shell-build`
 const httpOk = 200
 
 const compileShellWorker = async (): ReturnType<typeof build> =>

@@ -1,5 +1,5 @@
-import { QueryDatabaseBinding } from 'alchemy/Cloudflare/D1'
-import { DurableObject } from 'alchemy/Cloudflare/Workers'
+import { QueryDatabaseBinding } from '@alchemy.run/cloudflare/D1'
+import { DurableObject } from '@alchemy.run/cloudflare/Workers'
 import { Effect } from 'effect'
 
 import type { RunId } from '@/core/feature/workflow/domain/identity'

@@ -22,17 +22,26 @@ export const address = ({
 
 export const request = Snowflake.Snowflake('9007199254740993')
 export const laterRequest = Snowflake.Snowflake('9007199254740995')
-export const machineId = 'cluster-storage-test'
+export const definitionId = 'cluster-storage-test'
 
 type Snapshot = ClusterMachine.Checkpoint['snapshot']
-type SnapshotCases = Data.TaggedEnum<{ MachineSnapshot: Omit<Snapshot, '_tag'> }>
-const snapshots = Data.taggedEnum<SnapshotCases>()
+const snapshots = Data.taggedEnum<Snapshot>()
 export const makeMachineSnapshot = snapshots.MachineSnapshot
+export const origins = Data.taggedEnum<ClusterMachine.Checkpoint.Origin>()
+export const statuses = Data.taggedEnum<ClusterMachine.Checkpoint.Status>()
+export const progress = Data.taggedEnum<ClusterMachine.Checkpoint.Progress>()
 
-export const checkpoint = (requestId = request, path = 'ready'): ClusterMachine.Checkpoint => ({
-  machineId,
-  requestId,
+type CheckpointOptions = Readonly<{ path?: string; requestId?: Snowflake.Snowflake; revision?: number }>
+export const checkpoint = ({
+  path = 'ready',
+  requestId = request,
+  revision = 1,
+}: CheckpointOptions = {}): ClusterMachine.Checkpoint => ({
+  definitionId,
+  origin: origins.Request({ requestId }),
+  revision,
   snapshot: makeMachineSnapshot({ active: [{ path }], version: 2 }),
+  status: statuses.Active({ invocations: {} }),
   version: '1',
 })
 

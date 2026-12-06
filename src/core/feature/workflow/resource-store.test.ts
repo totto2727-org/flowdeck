@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live } from '@effect/vitest'
 import { Array, Context, Deferred, Effect, Fiber, Option, Ref } from 'effect'
 import type { Scope } from 'effect'
-import { describe, expect, expectTypeOf } from 'vite-plus/test'
 
 import { ResourceStore } from './resource-store.ts'
 

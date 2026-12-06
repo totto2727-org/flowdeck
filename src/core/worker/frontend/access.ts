@@ -1,6 +1,6 @@
+import { Application } from '@alchemy.run/cloudflare/Access'
+import type { WorkerProps } from '@alchemy.run/cloudflare/Workers'
 import type { Output } from 'alchemy'
-import { Application } from 'alchemy/Cloudflare/Access'
-import type { WorkerProps } from 'alchemy/Cloudflare/Workers'
 import { Config, Context, Effect, Layer, Schema } from 'effect'
 
 /** Reference the reusable SAML policy owned by monorepo/infra/cloudflare, never recreate its rules. */
@@ -26,7 +26,6 @@ export const LocalSecurity = Layer.succeed(FrontendSecurity, {
     FLOWDECK_ACCESS_AUD: developmentAccess.aud,
   },
 })
-export const RuntimeSecurity = Layer.succeed(FrontendSecurity, {})
 
 export const ProductionSecurity = Layer.effect(
   FrontendSecurity,

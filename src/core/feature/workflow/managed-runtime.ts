@@ -1,6 +1,6 @@
 import { Machine } from '@typeonce/effect-machine'
 import { Context, Deferred, Effect, MutableHashMap, Option, Schema, Semaphore } from 'effect'
-import type { Cause, Crypto, Scope } from 'effect'
+import type { Cause, Scope } from 'effect'
 
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'
 import type { GraphDefinition, JsonObject, Run, RunStatus, WorkflowVersion } from '@/core/feature/workflow/domain/model'
@@ -33,17 +33,18 @@ export class WorkflowCheckpoint extends Context.Service<
   }>
 >()('flowdeck/WorkflowCheckpoint') {}
 
-/** Stable dependencies are acquired by Definition.program once, before any command Scope. */
-export type ManagedProgram<State, NativeError, Output> = Readonly<{
+/** Stable invoke services are captured before any command Scope. */
+export type ManagedProgram<State, NativeError, Output, InvokeServices = never> = Readonly<{
   decode: (encoded: JsonObject) => Effect.Effect<State, WorkflowFailure>
   encode: (state: State) => Effect.Effect<JsonObject, WorkflowFailure>
+  invokeServices: Context.Context<InvokeServices>
   /** Fresh pending runs use native start with pure input derived from their initial state. */
   start: (
     state: State,
   ) => Effect.Effect<
     Machine.MachineRef<State, ResumeEvent, NativeError, Output>,
     NativeError,
-    WorkflowCheckpoint | ResourceStore | Scope.Scope
+    InvokeServices | WorkflowCheckpoint | ResourceStore | Scope.Scope
   >
   /** Existing checkpoints use native resume, never a custom restoration interpreter. */
   resume: (
@@ -51,19 +52,21 @@ export type ManagedProgram<State, NativeError, Output> = Readonly<{
   ) => Effect.Effect<
     Machine.MachineRef<State, ResumeEvent, NativeError, Output>,
     NativeError,
-    WorkflowCheckpoint | ResourceStore | Scope.Scope
+    InvokeServices | WorkflowCheckpoint | ResourceStore | Scope.Scope
   >
   isReplyBoundary: (state: State) => boolean
   status: (state: State) => RunStatus
   boundaryEvents: (state: State) => Readonly<EventDraft[]>
-  mapError: (error: NativeError | Machine.StoppedError | Cause.NoSuchElementError) => WorkflowFailure
+  mapError: (
+    error: NativeError | Machine.MachineSchemaDecodeError | Machine.StoppedError | Cause.NoSuchElementError,
+  ) => WorkflowFailure
 }>
 
-export type ManagedDefinition<State, NativeError, Output, Requirements = never> = Readonly<{
+export type ManagedDefinition<State, NativeError, Output, Requirements = never, InvokeServices = never> = Readonly<{
   workflowId: string
   version: WorkflowVersion
   graph: GraphDefinition
-  program: Effect.Effect<ManagedProgram<State, NativeError, Output>, never, Requirements>
+  program: Effect.Effect<ManagedProgram<State, NativeError, Output, InvokeServices>, never, Requirements>
 }>
 
 type RunId = Run['runId']
@@ -111,18 +114,21 @@ const commandLatches = Effect.gen(function* () {
   return { refReady, storageFailure }
 })
 
-const runCommand = <State, NativeError, Output>(
-  program: ManagedProgram<State, NativeError, Output>,
+const runCommand = <State, NativeError, Output, InvokeServices>(
+  program: ManagedProgram<State, NativeError, Output, InvokeServices>,
   command: Command<State>,
 ): Effect.Effect<undefined, WorkflowFailure, ResourceStore | Scope.Scope> =>
   Effect.gen(function* () {
     const { canonical, operation, persist, runId, state } = command
     const { refReady, storageFailure } = yield* commandLatches
-    const opening = canonical.status === 'pending' ? program.start(state) : program.resume(state)
-    const ref = yield* opening.pipe(
-      Effect.provideService(WorkflowCheckpoint, makeCheckpoint(runId, storageFailure, refReady)),
-      Effect.mapError(program.mapError),
+    const services = Context.add(
+      program.invokeServices,
+      WorkflowCheckpoint,
+      makeCheckpoint(runId, storageFailure, refReady),
     )
+    const opening = canonical.status === 'pending' ? program.start(state) : program.resume(state)
+    // Native start and resume capture these services for invokes in the current command Scope.
+    const ref = yield* opening.pipe(Effect.provideContext(services), Effect.mapError(program.mapError))
     yield* Deferred.succeed(refReady, (drafts) => ref.state.pipe(Effect.flatMap((next) => persist(next, drafts))))
     if (operation === 'resume') {
       yield* ref.send(resumeEvent).pipe(Effect.mapError(program.mapError))
@@ -131,12 +137,11 @@ const runCommand = <State, NativeError, Output>(
       Effect.mapError(program.mapError),
       Effect.raceFirst(Deferred.await(storageFailure)),
     )
-    yield* persist(boundary.state, program.boundaryEvents(boundary.state))
-    return yield* Effect.undefined
+    return yield* persist(boundary.state, program.boundaryEvents(boundary.state)).pipe(Effect.andThen(Effect.undefined))
   })
 
-const executor = <State, NativeError, Output>(
-  program: ManagedProgram<State, NativeError, Output>,
+const executor = <State, NativeError, Output, InvokeServices>(
+  program: ManagedProgram<State, NativeError, Output, InvokeServices>,
   restore: ManagedExecutor<State>['restore'],
   persist: ManagedPersistence,
 ): ManagedExecutor<State> => {
@@ -178,9 +183,13 @@ const executor = <State, NativeError, Output>(
 }
 
 // Capture stable dependencies once. Each command owns its own persistence and resource scope.
-export const makeManagedExecutor = <State, NativeError, Output, Requirements>(
-  definition: ManagedDefinition<State, NativeError, Output, Requirements>,
-): Effect.Effect<ManagedExecutor<State>, never, Crypto.Crypto | Store | Requirements> =>
+export const makeManagedExecutor = <State, NativeError, Output, Requirements, InvokeServices>(
+  definition: ManagedDefinition<State, NativeError, Output, Requirements, InvokeServices>,
+): Effect.Effect<
+  ManagedExecutor<State>,
+  never,
+  Effect.Services<ReturnType<typeof captureManagedPersistence>> | Store | Requirements
+> =>
   Effect.gen(function* () {
     const store = yield* Store
     const program = yield* definition.program

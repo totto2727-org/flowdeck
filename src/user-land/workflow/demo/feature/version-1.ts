@@ -1,5 +1,5 @@
-import { Machine } from '@typeonce/effect-machine'
-import { Crypto, Effect, Schema } from 'effect'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
+import { Effect, Schema } from 'effect'
 
 import type { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { makeExecutionId } from '@/core/feature/workflow/domain/identity'
@@ -12,6 +12,7 @@ import {
   approvalData,
   demoBoundary,
   demoBoundaryEvents,
+  demoInvokeServices,
   demoStates,
   demoStatus,
   demoRuntimeError,
@@ -105,17 +106,15 @@ export const demoVersion1Definition = {
     transitions: Machine.transitionDefinitions(demoVersion1Machine),
   }),
   program: Effect.gen(function* () {
-    const crypto = yield* Crypto.Crypto
     return {
       boundaryEvents: demoBoundaryEvents,
       decode: decodeDemoVersion1,
       encode: encodeDemoVersion1,
+      invokeServices: yield* demoInvokeServices,
       isReplyBoundary: demoBoundary,
       mapError: demoRuntimeError,
-      resume: (state: Machine.Snapshot<typeof demoVersion1States>) =>
-        Machine.resume(demoVersion1Machine, state).pipe(Effect.provideService(Crypto.Crypto, crypto)),
-      start: (_state: Machine.Snapshot<typeof demoVersion1States>) =>
-        Machine.start(demoVersion1Machine).pipe(Effect.provideService(Crypto.Crypto, crypto)),
+      resume: (state: Machine.Snapshot<typeof demoVersion1States>) => LocalMachine.resume(demoVersion1Machine, state),
+      start: () => LocalMachine.start(demoVersion1Machine),
       status: demoStatus,
     }
   }),

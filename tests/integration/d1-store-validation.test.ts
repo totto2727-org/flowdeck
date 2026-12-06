@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, DateTime, Effect, Predicate, SemVer } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { Conflict, ExternalError, StorageConflict } from '@/core/feature/workflow/domain/errors'
 import { EventRange } from '@/core/feature/workflow/services/store'

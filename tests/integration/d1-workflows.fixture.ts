@@ -1,6 +1,5 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import type { Crypto } from 'effect'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import type { WorkflowVersion } from '@/core/feature/workflow/domain/model'
 import { Store } from '@/core/feature/workflow/services/store'
@@ -16,9 +15,9 @@ export { unavailableDevelopmentBinding } from './d1-workflow-binding.fixture.ts'
 export { command, demoWorkflowName, newRun, now, primaryGraph, version1, version2 } from './d1-workflow-data.fixture.ts'
 
 const provideTestServices = <A, E>(
-  effect: Effect.Effect<A, E, Store | Crypto.Crypto>,
+  effect: Effect.Effect<A, E, Store | SecureRandom.SecureRandom>,
   store: StoreService,
-): Effect.Effect<A, E> => effect.pipe(Effect.provideService(Store, store), Effect.provide(BrowserCrypto.layer))
+): Effect.Effect<A, E> => effect.pipe(Effect.provideService(Store, store), Effect.provide(SecureRandom.layerWebCrypto))
 
 // Each scenario owns real workerd databases and closes them in its Effect scope.
 export const d1Fixture = Effect.gen(function* () {
@@ -30,7 +29,7 @@ export const d1Fixture = Effect.gen(function* () {
     freshQueries: () => services.freshQueries,
     freshStore: services.freshStore,
     miniflare,
-    provideTestServices: <A, E>(effect: Effect.Effect<A, E, Store | Crypto.Crypto>) =>
+    provideTestServices: <A, E>(effect: Effect.Effect<A, E, Store | SecureRandom.SecureRandom>) =>
       provideTestServices(effect, state.store),
     seedEffect: (runId = defaultRunId, version: WorkflowVersion = version1) => seed(state.store, runId, version),
     testBinding: testBinding(services.freshStore),

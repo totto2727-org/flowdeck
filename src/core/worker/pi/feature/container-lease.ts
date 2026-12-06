@@ -1,5 +1,5 @@
+import { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { Lifecycle } from 'agents/lifecycle'
-import { DurableObjectState } from 'alchemy/Cloudflare/Workers'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Clock, Duration, Effect, Option, Predicate, Schema } from 'effect'
 

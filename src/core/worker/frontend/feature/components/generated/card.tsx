@@ -1,7 +1,0 @@
-export { Card } from './card-root.tsx'
-export { CardHeader } from './card-header.tsx'
-export { CardTitle } from './card-title.tsx'
-export { CardDescription } from './card-description.tsx'
-export { CardAction } from './card-action.tsx'
-export { CardContent } from './card-content.tsx'
-export { CardFooter } from './card-footer.tsx'

@@ -1,8 +1,9 @@
 WITH input AS (
   SELECT :shardGroup::text AS shard_group, :shardId::integer AS shard_id,
-    :entityType::text AS entity_type, :entityId::text AS entity_id, :requestId::text AS request_id
+    :entityType::text AS entity_type, :entityId::text AS entity_id, :requestId::nullable(text) AS request_id
 )
-SELECT c.machine_id AS machineId, c.version, c.request_id AS requestId, c.snapshot_json AS snapshotJson,
+SELECT c.definition_id AS definitionId, c.version, c.revision, c.origin_json AS originJson,
+  c.snapshot_json AS snapshotJson, c.status_json AS statusJson,
   EXISTS (
     SELECT 1 FROM cluster_machine_requests r
     WHERE r.shard_group = input.shard_group AND r.shard_id = input.shard_id

@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
+import type { PreparedStatement } from '@alchemy.run/cloudflare/D1'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { QueryExecutor } from '@totto2727/reylo/effect'
-import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect } from 'effect'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeD1Batch } from './batch.ts'
 import { D1Client } from './client.ts'

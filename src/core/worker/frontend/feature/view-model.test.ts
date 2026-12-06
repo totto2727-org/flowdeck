@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { DateTime, Result, Schema, SemVer } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import {
   Run as DomainRun,

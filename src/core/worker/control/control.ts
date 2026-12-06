@@ -1,4 +1,4 @@
-import { makeRpcStub, WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub, WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 

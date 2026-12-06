@@ -1,6 +1,6 @@
-import { DurableObject } from 'alchemy/Cloudflare/Workers'
-import type { Request } from 'alchemy/Cloudflare/Workers'
-import type { WebSocket } from 'alchemy/Cloudflare/Workers/WebSocket'
+import { DurableObject } from '@alchemy.run/cloudflare/Workers'
+import type { Request } from '@alchemy.run/cloudflare/Workers'
+import type { WebSocket } from '@alchemy.run/cloudflare/Workers/WebSocket'
 import type { Effect } from 'effect'
 import type { HttpServerResponse } from 'effect/http'
 

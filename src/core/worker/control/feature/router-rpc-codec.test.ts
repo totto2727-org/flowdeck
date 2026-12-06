@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { DateTime, Effect, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { RpcCreateRun, RpcRunDetail, RpcWorkflowsResponse } from '@/core/feature/workflow/rpc/contract'
 

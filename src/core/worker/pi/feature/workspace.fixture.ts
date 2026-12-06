@@ -4,8 +4,8 @@ import { createModels } from '@earendil-works/pi-ai'
 import type { ToolCall } from '@earendil-works/pi-ai'
 import { AssistantEntry, createRegistry, Harness, MemoryStorage, ToolTask } from '@earendil-works/pi-durable'
 import type { SettledTask, TaskId, ToolTaskResult } from '@earendil-works/pi-durable'
+import { vi } from '@effect/vitest'
 import { Array, Function, Option } from 'effect'
-import { vi } from 'vite-plus/test'
 
 import { CONTAINER_BACKEND, createWorkspaceTools } from './workspace.ts'
 

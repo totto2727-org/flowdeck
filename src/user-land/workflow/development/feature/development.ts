@@ -1,4 +1,4 @@
-import { Machine } from '@typeonce/effect-machine'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
 import { Context, Effect, Option, Schema } from 'effect'
 
 import { makePiNodeEffects, PiNodeEffects, piNodeEvent } from '@/core/feature/pi/node'
@@ -12,7 +12,7 @@ import type { WorkflowFailure } from '@/core/feature/workflow/services/failures'
 
 import { DevelopmentMachine, DevelopmentStates } from './development-machine.ts'
 import type { DevelopmentNativeState } from './development-machine.ts'
-import { developmentVersion } from './input.ts'
+import { developmentVersion, maximumRepositoryUrlLength, maximumTaskLength } from './input.ts'
 import type { DevelopmentCreateRun, DevelopmentWorkflowVersion } from './input.ts'
 
 export { ManagedSnapshot as DevelopmentSnapshot } from '@/core/feature/workflow/managed-runtime'
@@ -30,6 +30,7 @@ const encodeNative = (state: DevelopmentNativeState): Effect.Effect<JsonObject, 
   )
 
 export const developmentGraph: GraphDefinition = projectMachineGraph({
+  edgeLabels: { 'implement-verify': 'implementation complete' },
   graphId: 'jcode-development-1_0_0-graph-1',
   nodes: Machine.stateNodes(DevelopmentMachine),
   transitions: Machine.transitionDefinitions(DevelopmentMachine),
@@ -108,30 +109,27 @@ const restoration = {
 export const restoreDevelopment = (run: Run): Effect.Effect<DevelopmentNativeState, WorkflowFailure> =>
   restoreManagedSnapshot(restoration, run)
 
-/** Stable provider and Crypto dependencies are captured once. The managed host
- * owns the execution Scope and supplies one volatile ResourceStore per command. */
 const program = Effect.gen(function* () {
-  const pi = yield* makePiNodeEffects
   return {
     boundaryEvents,
     decode: decodeNative,
     encode: encodeNative,
+    invokeServices: Context.make(PiNodeEffects, yield* makePiNodeEffects),
     isReplyBoundary: (state: DevelopmentNativeState) => {
       const status = developmentStatus(state)
       return status === 'waiting' || status === 'completed' || status === 'failed'
     },
     mapError: () => new InvalidSnapshot({ message: 'Development machine execution failed' }),
-    resume: (state: DevelopmentNativeState) =>
-      Machine.resume(DevelopmentMachine, state).pipe(Effect.provideService(PiNodeEffects, pi)),
+    resume: (state: DevelopmentNativeState) => LocalMachine.resume(DevelopmentMachine, state),
     start: (state: DevelopmentNativeState) =>
       Effect.gen(function* () {
         const input = Option.getOrThrow(DevelopmentStates.get(state, ''))
-        return yield* Machine.start(DevelopmentMachine, {
+        return yield* LocalMachine.start(DevelopmentMachine, {
           repository: input.repository,
           task: input.task,
           version: input.version,
           workflowId: 'jcode-development',
-        }).pipe(Effect.provideService(PiNodeEffects, pi))
+        })
       }),
     status: developmentStatus,
   }
@@ -162,7 +160,7 @@ export const developmentWorkflow: WorkflowSummary = {
     {
       kind: 'text',
       label: 'Public GitHub repository',
-      maxLength: 256,
+      maxLength: maximumRepositoryUrlLength,
       name: 'repository',
       placeholder: 'https://github.com/owner/repository',
       required: true,
@@ -170,7 +168,7 @@ export const developmentWorkflow: WorkflowSummary = {
     {
       kind: 'textarea',
       label: 'Development task',
-      maxLength: 16_000,
+      maxLength: maximumTaskLength,
       name: 'task',
       placeholder: 'Describe the change to implement and verify.',
       required: true,

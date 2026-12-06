@@ -1,5 +1,5 @@
-import { QueryDatabaseBinding } from 'alchemy/Cloudflare/D1'
-import type { DurableObjectState } from 'alchemy/Cloudflare/Workers'
+import { QueryDatabaseBinding } from '@alchemy.run/cloudflare/D1'
+import type { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect, Layer } from 'effect'
 

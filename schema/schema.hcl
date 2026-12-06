@@ -314,7 +314,7 @@ table "cluster_machine_checkpoints" {
     null = false
     type = text
   }
-  column "machine_id" {
+  column "definition_id" {
     null = false
     type = text
   }
@@ -322,7 +322,7 @@ table "cluster_machine_checkpoints" {
     null = false
     type = text
   }
-  column "request_id" {
+  column "origin_json" {
     null = false
     type = text
   }
@@ -330,11 +330,27 @@ table "cluster_machine_checkpoints" {
     null = false
     type = text
   }
+  column "revision" {
+    null    = false
+    type    = integer
+    default = 1
+  }
+  column "status_json" {
+    null    = false
+    type    = text
+    default = "{}"
+  }
   primary_key {
     columns = [column.shard_group, column.shard_id, column.entity_type, column.entity_id]
   }
   check {
     expr = "(json_valid(snapshot_json))"
+  }
+  check {
+    expr = "(revision > 0)"
+  }
+  check {
+    expr = "(json_valid(status_json))"
   }
 }
 table "cluster_machine_requests" {

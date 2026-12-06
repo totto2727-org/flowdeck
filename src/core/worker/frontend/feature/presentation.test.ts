@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Option, Predicate, String } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import type { ExecutionId, NodeId } from '@/core/feature/workflow/domain/identity'
 import type { RunStatus, Shapes } from '@/core/feature/workflow/domain/model'
@@ -136,7 +136,10 @@ describe('display formatting', () => {
   })
 
   test('preserves payload property order in formatted JSON', () => {
-    // Exercise the insertion order seen in the event payload.
-    expect(renderJson({ state: 'Waiting', revision: 2 })).toBe('{\n  "state": "Waiting",\n  "revision": 2\n}')
+    const payload = Object.fromEntries<string | number>([
+      ['state', 'Waiting'],
+      ['revision', 2],
+    ])
+    expect(renderJson(payload)).toBe('{\n  "state": "Waiting",\n  "revision": 2\n}')
   })
 })

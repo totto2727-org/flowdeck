@@ -1,4 +1,4 @@
-import type { Effect } from 'effect'
+import type { Effect, Option } from 'effect'
 import { Context } from 'effect'
 
 import type { ExternalError } from '@/core/feature/workflow/domain/errors'
@@ -12,8 +12,8 @@ export class PiSandbox extends Context.Service<
   Readonly<{
     ensureSession: (runId: RunId) => Effect.Effect<Session, ExternalError>
     submitTurn: (runId: RunId, input: TurnRequest) => Effect.Effect<TurnReceipt, ExternalError>
-    /** Only an authoritative turn_not_found response maps to null. */
-    getTurn: (runId: RunId, commandId: CommandId) => Effect.Effect<TurnReceipt | null, ExternalError>
+    /** Only an authoritative not-found result is absent. */
+    getTurn: (runId: RunId, commandId: CommandId) => Effect.Effect<Option.Option<TurnReceipt>, ExternalError>
     complete: (runId: RunId) => Effect.Effect<Session, ExternalError>
   }>
 >()('flowdeck/PiSandbox') {}

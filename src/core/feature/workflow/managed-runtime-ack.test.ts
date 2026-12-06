@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Cause, Deferred, Effect, Exit, Fiber, Ref } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { runId, unavailable } from './managed-runtime-observers.fixture.ts'
 import { makeHarness } from './managed-runtime.fixture.ts'

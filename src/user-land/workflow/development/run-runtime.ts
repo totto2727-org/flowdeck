@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { Effect, Layer } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { PiSandbox } from '@/core/feature/pi/sandbox'
 import { PiContainer } from '@/core/worker/pi/container'
@@ -20,7 +20,7 @@ export const makeDevelopmentRunRuntime = Effect.gen(function* () {
   const store = yield* makeWorkflowRunStore
   const environment = yield* WorkerEnvironment
   const workerEnvironment = Layer.succeed(WorkerEnvironment, environment)
-  const dependencies = Layer.mergeAll(store, BrowserCrypto.layer, workerEnvironment)
+  const dependencies = Layer.mergeAll(store, SecureRandom.layerWebCrypto, workerEnvironment)
   const sdk = Layer.effect(PiSdk, loadSdk).pipe(Layer.provideMerge(dependencies))
   const sandbox = Layer.effect(
     PiSandbox,

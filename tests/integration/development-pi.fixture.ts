@@ -78,9 +78,7 @@ const makeSandbox = (state: StateRef, store: StoreService): Sandbox => ({
       MutableRef.update(state, (current) => ({ ...current, ensureCalls: current.ensureCalls + oneEnsureCall }))
       return currentSession(state)
     }),
-  getTurn: (_runId, commandId) =>
-    // oxlint-disable-next-line unicorn/no-null -- The Pi port represents an absent receipt with null.
-    Effect.sync(() => MutableRef.get(state).receipts[commandId] ?? null),
+  getTurn: (_runId, commandId) => Effect.sync(() => Record.get(MutableRef.get(state).receipts, commandId)),
   submitTurn: submit(state, store),
 })
 

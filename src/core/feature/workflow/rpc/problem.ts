@@ -75,13 +75,12 @@ type ProblemSchema<Title extends string, Status extends number, Detail extends s
 const problem = <const Title extends string, const Status extends number, const Detail extends string>(
   fields: DefinedProblem<Title, Status, Detail>,
 ): ProblemSchema<Title, Status, Detail> =>
-  // Retain the published RPC Problem Details serialization order.
   Schema.Struct({
-    type: Schema.Literal(fields.type),
-    title: Schema.Literal(fields.title),
-    status: Schema.Literal(fields.status),
     detail: Schema.Literal(fields.detail),
     instance,
+    status: Schema.Literal(fields.status),
+    title: Schema.Literal(fields.title),
+    type: Schema.Literal(fields.type),
   })
 
 /**

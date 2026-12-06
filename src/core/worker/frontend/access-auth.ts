@@ -1,4 +1,4 @@
-import type { WorkerExecutionContextAccess } from 'alchemy/Cloudflare/Workers'
+import type { WorkerExecutionContextAccess } from '@alchemy.run/cloudflare/Workers'
 import { Data, Effect, Predicate } from 'effect'
 
 import { HttpStatus } from '@/share/feature/http/status'

@@ -1,7 +1,7 @@
-import { makeDurableObjectBridge } from 'alchemy/Cloudflare/Bridge'
-import { DurableObjectState } from 'alchemy/Cloudflare/Workers/DurableObjectState'
-import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers/WorkerRuntime'
-import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
+import { makeDurableObjectBridge } from '@alchemy.run/cloudflare/Bridge'
+import { DurableObjectState } from '@alchemy.run/cloudflare/Workers/DurableObjectState'
+import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers/WorkerRuntime'
+import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
 import { DurableObject } from 'cloudflare:workers'
 import { Context, Effect, Layer } from 'effect'
 
@@ -27,7 +27,7 @@ const constructor = Effect.gen(function* () {
   return Effect.gen(function* () {
     const state = yield* DurableObjectState
     const sdk = yield* makePiSdk.pipe(Effect.provide(StoreLive), Effect.provideService(WorkerEnvironment, environment))
-    return yield* exposeSdkMethods(sdk, state.raw)
+    return yield* exposeSdkMethods(sdk, state)
   })
 })
 

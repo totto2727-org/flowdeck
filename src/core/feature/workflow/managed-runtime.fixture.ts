@@ -1,5 +1,5 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { LifecycleHook } from './lifecycle.ts'
 import { prepareManagedProgram } from './managed-runtime-machine.fixture.ts'
@@ -21,7 +21,7 @@ export const makeHarness = Effect.fn('flowdeck.test.openManagedRuntime')(functio
     return yield* makeManagedExecutor(definition).pipe(
       Effect.provideService(Store, persistence.store),
       Effect.provideService(LifecycleHook, afterCommit),
-      Effect.provide(BrowserCrypto.layer),
+      Effect.provide(SecureRandom.layerWebCrypto),
     )
   })
 

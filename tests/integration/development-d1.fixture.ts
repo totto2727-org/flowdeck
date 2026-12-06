@@ -1,11 +1,10 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { Effect, Layer } from 'effect'
-import type { Crypto } from 'effect'
-import { TestCrypto } from 'effect/testing'
+import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { PiSandbox } from '@/core/feature/pi/sandbox'
 import { Store, EventRange } from '@/core/feature/workflow/services/store'
 import type { StoreService } from '@/core/feature/workflow/services/store'
+import { deterministicSecureRandom } from '@/share/feature/identity/test-random.fixture'
 import {
   developmentGraph,
   resumeDevelopmentRun,
@@ -16,7 +15,7 @@ import { openD1WorkflowTestDatabase } from './d1-workflow-database.fixture.ts'
 import { makePiHarness } from './development-pi.fixture.ts'
 import { makeInitialRun } from './development-snapshot.fixture.ts'
 
-type DevelopmentContext = Store | PiSandbox | Crypto.Crypto
+type DevelopmentContext = Store | PiSandbox | SecureRandom.SecureRandom
 type Execute = <A, E>(
   operation: Effect.Effect<A, E, DevelopmentContext>,
   provided?: StoreService,
@@ -30,7 +29,7 @@ const makeExecute =
       return yield* operation.pipe(
         Effect.provideService(Store, store),
         Effect.provideService(PiSandbox, getSandbox()),
-        Effect.provide(BrowserCrypto.layer),
+        Effect.provide(SecureRandom.layerWebCrypto),
       )
     })
 
@@ -57,4 +56,4 @@ export const openDevelopmentFixture = Effect.gen(function* () {
   }
 })
 
-export const developmentApiCrypto = TestCrypto.layer('development-api').pipe(Layer.provide(BrowserCrypto.layer))
+export const developmentApiCrypto = deterministicSecureRandom('development-api')

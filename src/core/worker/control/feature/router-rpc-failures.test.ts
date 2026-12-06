@@ -1,8 +1,7 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { RpcCallError } from 'alchemy/Rpc'
 import { Effect, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import {
   Conflict,
@@ -67,7 +66,10 @@ const cases = [
 ]
 
 const encodeRemoteFailure = Effect.fn('flowdeck.test.encodeRemoteFailure')(function* (reported: unknown) {
-  return yield* Effect.fail(reported).pipe(rpcResponse('Workflow.resumeRun'), Effect.provide(BrowserCrypto.layer))
+  return yield* Effect.fail(reported).pipe(
+    rpcResponse('Workflow.resumeRun'),
+    Effect.provide(SecureRandom.layerWebCrypto),
+  )
 })
 
 const readRemoteFailure = Effect.fn('flowdeck.test.readRemoteFailure')(function* (wire: string) {

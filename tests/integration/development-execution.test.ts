@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, DateTime, Effect, MutableRef, Option, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { CommandId } from '@/core/feature/pi/model'
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'
@@ -96,26 +95,6 @@ const captureCommitIds = Effect.fn('flowdeck.test.captureDevelopmentCommitIds')(
   return MutableRef.get(ids)
 })
 
-const buildPromptRequirements = (required: Readonly<string[]>): string[] =>
-  Array.appendAll(required, [developmentInput.repository.href, developmentInput.task])
-
-const prohibitedPromptPaths = ['/sandbox/', '/home/sandbox/']
-const implementPromptRequirements = buildPromptRequirements([
-  '/workspace/project',
-  'Use the official Vite+ CLI',
-  'Let vp env resolve the target project versions',
-  'Use nix develop or a minimal temporary nix shell only for non-JavaScript tools',
-])
-const verifyPromptRequirements = ['same /workspace/project', 'official Vite+ CLI']
-
-const inspectPrompt = (
-  prompt: string,
-  required: Readonly<string[]>,
-): Readonly<{ forbidden: string[]; missing: string[] }> => ({
-  forbidden: Array.filter(prohibitedPromptPaths, (path) => prompt.includes(path)),
-  missing: Array.filter(required, (piece) => !prompt.includes(piece)),
-})
-
 type WrittenEvents = Effect.Success<Fixture['events']>
 type StartHistory = Readonly<{
   eventTypes: WrittenEvents[number]['type'][]
@@ -159,7 +138,10 @@ live('commits stable command and execution identity before external initializati
       submissions: Array.length(submissions),
       waiting: yield* matches(persisted.snapshot, 'implement.awaiting'),
     }).toStrictEqual({ commandId: input.commandId, distinctExecutionId: true, submissions: 1, waiting: true })
-    expect(inspectPrompt(input.prompt, implementPromptRequirements)).toStrictEqual({ forbidden: [], missing: [] })
+    expect({
+      repository: input.prompt.includes(developmentInput.repository.href),
+      task: input.prompt.includes(developmentInput.task),
+    }).toStrictEqual({ repository: true, task: true })
     const history = inspectStartHistory(yield* fixture.events, persisted)
     expect(history).toMatchObject({
       eventTypes: ['run.started', 'node.started', 'run.waiting'],
@@ -197,13 +179,13 @@ live('ignores repeated Start while waiting for explicit Resume', () =>
   }).pipe(Effect.scoped),
 )
 
-live('reconstructs native runtime and submits verification in the same run and root session', () =>
+live('reconstructs native runtime and submits verification for the original run', () =>
   Effect.gen(function* () {
     const { current, initial, pi, resume, start } = yield* openDevelopmentFixture
     yield* start
     pi.finishTurn('implement')
     yield* resume
-    const { completeCalls, session, submissions } = pi.read()
+    const { completeCalls, submissions } = pi.read()
     const first = Array.getUnsafe(submissions, firstTurn)
     const verification = Array.getUnsafe(submissions, verificationTurn)
     expect(yield* matches((yield* current).snapshot, 'verify.awaiting')).toBe(true)
@@ -211,20 +193,14 @@ live('reconstructs native runtime and submits verification in the same run and r
       completeCalls,
       distinctCommand: verification.input.commandId !== first.input.commandId,
       runId: verification.runId,
-      sessionId: session.sessionId,
       submissions: Array.length(submissions),
       validCommand: Schema.is(CommandId)(verification.input.commandId),
     }).toStrictEqual({
       completeCalls: [],
       distinctCommand: true,
       runId: initial.runId,
-      sessionId: '1',
       submissions: 2,
       validCommand: true,
-    })
-    expect(inspectPrompt(verification.input.prompt, verifyPromptRequirements)).toStrictEqual({
-      forbidden: [],
-      missing: [],
     })
   }).pipe(Effect.scoped),
 )

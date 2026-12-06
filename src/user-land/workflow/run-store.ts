@@ -1,4 +1,4 @@
-import { QueryDatabase } from 'alchemy/Cloudflare/D1'
+import { QueryDatabase } from '@alchemy.run/cloudflare/D1'
 import { Effect, Layer } from 'effect'
 
 import { D1Client } from '@/core/feature/d1/client'

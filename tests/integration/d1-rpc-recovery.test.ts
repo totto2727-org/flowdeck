@@ -1,7 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Effect } from 'effect'
-import { expect } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import { createRun, resumeRun as resumeWorkflowRun } from '@/bridge/workflow/core/feature/workflow'
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'
@@ -55,7 +54,10 @@ const interruptedPublication = Effect.gen(function* () {
   yield* fixture.seedEffect()
   yield* fixture.provideTestServices(startRun(firstRun))
   const store = failTerminalCommit(fixture.store)
-  const operation = resumeRun(firstRun).pipe(Effect.provideService(Store, store), Effect.provide(BrowserCrypto.layer))
+  const operation = resumeRun(firstRun).pipe(
+    Effect.provideService(Store, store),
+    Effect.provide(SecureRandom.layerWebCrypto),
+  )
   const error = yield* Effect.flip(operation)
   return { error, fixture }
 })

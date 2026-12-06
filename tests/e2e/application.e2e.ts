@@ -23,7 +23,7 @@ const reportPageErrors = (page: Page): string[] => {
 
 const chooseWorkflow = async (page: Page, name: string): Promise<void> => {
   const workflows = page.getByRole('navigation', { name: 'Registered workflows' })
-  await workflows.getByRole('button', { name }).click()
+  await workflows.getByRole('link', { name }).click()
 }
 
 const versionInput = (page: Page): Locator => page.getByLabel('Version', { exact: true })
@@ -32,8 +32,8 @@ const resumeButton = (page: Page): Locator => page.getByRole('button', { exact: 
 
 type DevelopmentControls = Readonly<{ repository: Locator; task: Locator; version: Locator }>
 const developmentControls = (page: Page): DevelopmentControls => ({
-  repository: page.getByLabel('Public GitHub repository', { exact: true }),
-  task: page.getByLabel('Development task', { exact: true }),
+  repository: page.getByRole('textbox', { exact: true, name: 'Public GitHub repository' }),
+  task: page.getByRole('textbox', { exact: true, name: 'Development task' }),
   version: versionInput(page),
 })
 
@@ -82,43 +82,44 @@ test('development task inputs are usable without starting an agent', async ({ pa
   await checkVersionAndFormReset(page, controls)
   await fillDevelopmentForm(controls)
   await recordLayout(page, info, 'development-form.png')
-  expect(errors).toEqual([])
+  expect(errors).toStrictEqual([])
 })
 
 const persistedRuns = (page: Page): Locator => page.getByRole('list', { name: 'Persisted runs' })
-const workflowGraph = (page: Page): Locator => page.getByRole('region', { exact: true, name: 'Workflow graph' })
+const workflowGraph = (page: Page): Locator => page.getByLabel('Workflow graph', { exact: true })
+const graphNodes = (page: Page): Locator => workflowGraph(page).getByRole('link')
 const continuation = (page: Page, version: DemoVersion): Locator =>
   page.getByText(`Resume continues this run with ${version}.`, { exact: false })
 
 const startAndWait = async (page: Page, version: DemoVersion): Promise<string> => {
   await page.goto('/')
   await expect(page.getByRole('heading', { exact: true, name: 'Overview' })).toBeVisible()
+  await chooseWorkflow(page, 'Release checkpoint')
   await versionInput(page).selectOption(version)
   await startButton(page).click()
   await expect(page.getByText('Waiting for an explicit resume', { exact: true })).toBeVisible()
   await expect(continuation(page, version)).toBeVisible()
-  const selected = persistedRuns(page).getByRole('button', { pressed: true }).locator('code')
+  const selected = persistedRuns(page).getByRole('link').and(page.locator('[aria-current=page]')).locator('code')
   // oxlint-disable-next-line unicorn/prefer-dom-node-text-content -- Use the rendered run label that the browser exposes to readers.
   return selected.innerText()
 }
 
-const checkApprovalNode = async (approval: Locator): Promise<void> => {
-  await expect(approval).toBeFocused()
-  await expect(approval).toHaveAttribute('aria-pressed', 'true')
-  await expect(approval).toHaveAttribute('data-state', 'waiting')
+const activateNode = async (node: Locator, status: 'succeeded' | 'waiting'): Promise<void> => {
+  await expect(node).toBeFocused()
+  await node.press('Enter')
+  await expect(node).toHaveAttribute('aria-current', 'true')
+  await expect(node).toHaveAttribute('data-state', status)
 }
 
 const checkGraphKeyboard = async (page: Page): Promise<void> => {
-  const nodes = workflowGraph(page).getByRole('button')
+  const nodes = graphNodes(page)
   const firstNode = nodes.first()
   await expect(page.getByRole('main')).toHaveAttribute('aria-busy', 'false')
   await firstNode.focus()
-  await expect(firstNode).toBeFocused()
-  await firstNode.press('Enter')
-  await expect(firstNode).toHaveAttribute('aria-pressed', 'true')
-  await expect(firstNode).toHaveAttribute('data-state', 'succeeded')
-  await page.keyboard.press('ArrowRight')
-  await checkApprovalNode(nodes.nth(approvalNodeIndex))
+  await activateNode(firstNode, 'succeeded')
+  await firstNode.focus()
+  await page.keyboard.press('Tab')
+  await activateNode(nodes.nth(approvalNodeIndex), 'waiting')
 }
 
 const checkCommittedState = async (
@@ -126,14 +127,13 @@ const checkCommittedState = async (
   version: DemoVersion,
   status: 'approval' | 'completed',
 ): Promise<void> => {
-  await page.getByRole('button', { name: /^State /u }).click()
-  const state = page.getByLabel('Committed run state')
+  const state = page.getByRole('region', { exact: true, name: 'Committed run state' })
   await expect(state).toContainText(`"path": "${status}"`)
   await expect(state).toContainText(`"version": "${version}"`)
 }
 
 const findRun = (page: Page, runLabel: string): Locator =>
-  persistedRuns(page).getByRole('button').filter({ hasText: runLabel })
+  persistedRuns(page).getByRole('link').filter({ hasText: runLabel })
 
 const resumePersistedCheckpoint = async (page: Page, runLabel: string, version: DemoVersion): Promise<void> => {
   // Reloading leaves the checkpoint waiting for an explicit resume.
@@ -143,7 +143,7 @@ const resumePersistedCheckpoint = async (page: Page, runLabel: string, version: 
   await checkCommittedState(page, version, 'approval')
   await resumeButton(page).click()
   await expect(resumeButton(page)).toHaveCount(noMatches)
-  await expect(page.getByRole('status')).toContainText('completed')
+  await expect(page.getByRole('region', { name: 'Selected run' })).toContainText('Status: completed')
 }
 
 const checkCompletedRun = async (page: Page, runLabel: string, version: DemoVersion): Promise<void> => {
@@ -152,23 +152,26 @@ const checkCompletedRun = async (page: Page, runLabel: string, version: DemoVers
   const run = findRun(page, runLabel)
   await expect(run.getByText('completed', { exact: true })).toBeVisible()
   await run.click()
-  await expect(workflowGraph(page).getByRole('button').last()).toHaveAttribute('data-state', 'succeeded')
+  await expect(graphNodes(page).last()).toHaveAttribute('data-state', 'succeeded')
   await checkCommittedState(page, version, 'completed')
-  await page.getByRole('button', { name: /^Events /u }).click()
   const events = page.getByRole('region', { name: 'Persisted events' })
-  await expect(events.getByText('run completed', { exact: true })).toBeVisible()
+  await expect(events.getByText(/run completed/iu)).toBeVisible()
 }
 
-Array.forEach(demoVersions, (version) => {
-  test(`${version} persists its checkpoint and resumes through the real Worker bindings`, async ({ page }, info) => {
-    const errors = reportPageErrors(page)
-    const runLabel = await startAndWait(page, version)
-    await checkGraphKeyboard(page)
-    await checkCommittedState(page, version, 'approval')
-    await recordLayout(page, info, `${version}-waiting.png`)
-    await resumePersistedCheckpoint(page, runLabel, version)
-    await checkCompletedRun(page, runLabel, version)
-    await recordLayout(page, info, `${version}-completed.png`)
-    expect(errors, 'The browser must not have uncaught page errors').toEqual([])
+test.describe('native checkpoint workflow without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  Array.forEach(demoVersions, (version) => {
+    test(`${version} persists its checkpoint and resumes through the real Worker bindings`, async ({ page }, info) => {
+      const errors = reportPageErrors(page)
+      const runLabel = await startAndWait(page, version)
+      await checkGraphKeyboard(page)
+      await checkCommittedState(page, version, 'approval')
+      await recordLayout(page, info, `${version}-waiting.png`)
+      await resumePersistedCheckpoint(page, runLabel, version)
+      await checkCompletedRun(page, runLabel, version)
+      await recordLayout(page, info, `${version}-completed.png`)
+      expect(errors, 'The browser must not have uncaught page errors').toStrictEqual([])
+    })
   })
 })

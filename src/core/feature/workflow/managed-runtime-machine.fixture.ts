@@ -1,5 +1,5 @@
-import { Machine } from '@typeonce/effect-machine'
-import { Effect, Schema } from 'effect'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
+import { Context, Effect, Schema } from 'effect'
 
 import { ExternalError, InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import type { RunStatus } from '@/core/feature/workflow/domain/model'
@@ -48,10 +48,6 @@ const nativeDefinition = Effect.fn('flowdeck.test.defineNativeMachine')(function
 }: ObserverFixture) {
   const native = yield* Effect.sync(() =>
     Machine.make({
-      branches: {
-        checked: { finish: { target: 'B' }, wait: { target: 'Waiting' } },
-        nextA: { again: { target: 'ASecond' }, failed: { target: 'Failed' }, wait: { target: 'Waiting' } },
-      },
       effects: {
         a: effect('A', [
           { payload: {}, type: 'run.started' },
@@ -81,16 +77,16 @@ const nativeMachine = Effect.fn('flowdeck.test.connectNativeMachine')(function* 
       Another: {
         invoke: {
           onDone: {
-            branches: 'nextA',
+            branches: [{ target: 'ASecond' }, { target: 'Failed' }, { target: 'Waiting' }],
             resolve: ({ output, select }) => {
               if (output.businessFailure) {
-                return select.failed()
+                return select.target('Failed')
               }
               if (output.multipleCheckpoints) {
                 const phase = output.invalidPhase ? rejectedPhase : acceptedPhase
-                return select.again({ data: { phase } })
+                return select.target('ASecond', { data: { phase } })
               }
-              return select.wait()
+              return select.target('Waiting')
             },
           },
           src: 'another',
@@ -99,7 +95,10 @@ const nativeMachine = Effect.fn('flowdeck.test.connectNativeMachine')(function* 
       B: { invoke: { onDone: { target: 'Final' }, src: 'b' } },
       Check: {
         invoke: {
-          onDone: { branches: 'checked', resolve: ({ output, select }) => (output ? select.finish() : select.wait()) },
+          onDone: {
+            branches: [{ target: 'B' }, { target: 'Waiting' }],
+            resolve: ({ output, select }) => (output ? select.target('B') : select.target('Waiting')),
+          },
           src: 'check',
         },
       },
@@ -164,17 +163,18 @@ export const prepareManagedProgram = Effect.fn('flowdeck.test.prepareManagedRunt
         Effect.flatMap(decodeJson),
         Effect.mapError(() => new InvalidSnapshot({ message: 'Invalid native test encoding' })),
       ),
+    invokeServices: Context.empty(),
     isReplyBoundary: (state: State) =>
       states.matches(state, 'Waiting') || states.matches(state, 'Final') || states.matches(state, 'Failed'),
     mapError,
     resume: (state: State) =>
       Effect.sync(() => {
         fixture.resumed()
-      }).pipe(Effect.andThen(Machine.resume(native, state))),
+      }).pipe(Effect.andThen(LocalMachine.resume(native, state))),
     start: () =>
       Effect.sync(() => {
         fixture.started()
-      }).pipe(Effect.andThen(Machine.start(native))),
+      }).pipe(Effect.andThen(LocalMachine.start(native))),
     status,
   }
   const initial = yield* Machine.planInitial(native)

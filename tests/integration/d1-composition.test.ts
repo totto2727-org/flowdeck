@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, expectTypeOf, live } from '@effect/vitest'
 import { Array, Effect, Layer } from 'effect'
-import { expect, expectTypeOf } from 'vite-plus/test'
 
 import { D1StoreLive } from '@/core/feature/workflow/services/d1-store'
 import { DatabaseQueries } from '@/core/feature/workflow/services/database-queries'

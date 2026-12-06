@@ -1,9 +1,6 @@
-// oxlint-disable-next-line rules/no-node-imports -- Vite's Node bundler requires decoded filesystem paths.
-import { fileURLToPath } from 'node:url'
-
+import { makeEffectVirtualEntry } from '@alchemy.run/cloudflare/Workers/Sources/Rolldown'
 import { NodeServices } from '@effect/platform-node'
 import { virtualEntryPlugin } from 'alchemy/Bundle'
-import { makeEffectVirtualEntry } from 'alchemy/Cloudflare/Workers/Sources/Rolldown'
 import { Array, Context, Data, Effect, Option, Predicate } from 'effect'
 import { build } from 'vite-plus'
 import type { PluginOption } from 'vite-plus'
@@ -13,8 +10,8 @@ import { workspaceProxyBuild } from '@/core/worker/pi/feature/workspace-proxy-bu
 class MissingSdkBundle extends Data.TaggedError('MissingSdkBundle')<{ message: string }> {}
 
 const workerId = 'sdk-boundary'
-const entryFile = fileURLToPath(new URL('development-sdk-worker.ts', import.meta.url))
-const outDir = fileURLToPath(new URL('../../tmp/development-sdk-build', import.meta.url))
+const entryFile = `${import.meta.dirname}/development-sdk-worker.ts`
+const outDir = `${import.meta.dirname}/../../tmp/development-sdk-build`
 const virtual = makeEffectVirtualEntry(
   {
     SdkBoundary: {

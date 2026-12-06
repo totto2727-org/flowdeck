@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Array, Data, Effect, Predicate, Schema, SemVer, String } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { JsonObject } from '@/core/feature/workflow/domain/model'

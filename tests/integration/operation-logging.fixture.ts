@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import { Context, Effect, Layer, Logger, References } from 'effect'
-import type { Crypto, Exit, Scope } from 'effect'
+import type { Exit, Scope } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { HttpRouter, HttpServerRequest } from 'effect/http'
 
 import type { WorkflowFailure } from '@/core/feature/workflow/services/failures'
@@ -22,14 +22,14 @@ const recordLogs = Effect.sync(() => {
 const request = HttpServerRequest.fromWeb(new Request('http://localhost/'))
 
 export const capture = <A, E>(
-  operation: Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | Crypto.Crypto>,
+  operation: Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | SecureRandom.SecureRandom>,
 ): Effect.Effect<CapturedOperation<A, E>> =>
   Effect.gen(function* () {
     const { entries, logger } = yield* recordLogs
     const exit = yield* operation.pipe(
       Effect.exit,
       Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-      Effect.provide(BrowserCrypto.layer),
+      Effect.provide(SecureRandom.layerWebCrypto),
       Effect.provide(Logger.layer([logger])),
     )
     return { entries, exit }

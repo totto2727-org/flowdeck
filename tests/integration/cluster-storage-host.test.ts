@@ -1,17 +1,16 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Data, Effect, Layer, Predicate, Schema } from 'effect'
 import { TestRunner } from 'effect/cluster'
-import { describe, expect } from 'vite-plus/test'
 
-import { machineId, openClusterStorage } from './cluster-storage.fixture.ts'
+import { definitionId, openClusterStorage } from './cluster-storage.fixture.ts'
 
 const Advance = Schema.TaggedStruct('Advance', {})
 const StorageTestMachine = Machine.make({
   events: Machine.eventsFromSchemas(Advance),
-  id: machineId,
+  id: definitionId,
   root: Machine.state({ states: { advanced: {}, completed: { type: 'final' }, ready: {} } }),
 }).handle({
   initial: { target: 'ready' },
@@ -37,8 +36,9 @@ const openHost = Effect.fn('flowdeck.test.openClusterStorageHost')(function* (
 })
 
 interface CheckpointRow {
-  machine_id: string
+  definition_id: string
   request_id: string
+  revision: number
   snapshot_json: string
   version: string
 }
@@ -46,7 +46,9 @@ interface CheckpointRow {
 const persisted = (database: D1Database): Effect.Effect<CheckpointRow | null> =>
   Effect.promise(async () =>
     database
-      .prepare('SELECT machine_id, version, request_id, snapshot_json FROM cluster_machine_checkpoints')
+      .prepare(
+        "SELECT definition_id, version, revision, json_extract(origin_json, '$.requestId') AS request_id, snapshot_json FROM cluster_machine_checkpoints",
+      )
       .first<CheckpointRow>(),
   )
 
@@ -99,7 +101,7 @@ describe('cluster receipt rollback and host recovery', () => {
           const recovered = yield* openHost(storageLayer)
           expect(yield* recovered.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const row = yield* requireCheckpoint(database)
-          expect(row).toMatchObject({ machine_id: StorageTestMachine.id, version: '1' })
+          expect(row).toMatchObject({ definition_id: StorageTestMachine.id, revision: 1, version: '1' })
           expect(yield* decodeSnapshotPaths(row.snapshot_json)).toMatchObject({
             active: [{ path: '' }, { path: 'advanced' }],
           })
@@ -119,7 +121,7 @@ describe('cluster checkpoint restoration', () => {
       const { database, storageLayer } = yield* openClusterStorage
       expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted({}))
       const afterFirst = yield* requireCheckpoint(database)
-      expect(afterFirst).toMatchObject({ machine_id: StorageTestMachine.id, version: '1' })
+      expect(afterFirst).toMatchObject({ definition_id: StorageTestMachine.id, revision: 1, version: '1' })
       expect(yield* decodeSnapshotPaths(afterFirst.snapshot_json)).toMatchObject({
         active: [{ path: '' }, { path: 'advanced' }],
       })
@@ -128,12 +130,16 @@ describe('cluster checkpoint restoration', () => {
           const second = yield* openHost(storageLayer)
           expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const completed = yield* requireCheckpoint(database)
-          expect(yield* decodeSnapshotPaths(completed.snapshot_json)).toMatchObject({
+          expect({
+            ...(yield* decodeSnapshotPaths(completed.snapshot_json)),
+            revision: completed.revision,
+          }).toMatchObject({
             active: [{ path: '' }, { path: 'completed' }],
+            revision: 2,
           })
           expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const noop = yield* requireCheckpoint(database)
-          expect(noop.snapshot_json).toBe(completed.snapshot_json)
+          expect(noop).toMatchObject({ revision: 3, snapshot_json: completed.snapshot_json })
           expect(noop.request_id).not.toBe(completed.request_id)
         }),
       )
@@ -144,7 +150,7 @@ describe('cluster checkpoint restoration', () => {
 describe('incompatible cluster checkpoints', () => {
   live.each([
     ['version', 'VersionMismatch', "UPDATE cluster_machine_checkpoints SET version = 'other'"],
-    ['identity', 'MachineIdMismatch', "UPDATE cluster_machine_checkpoints SET machine_id = 'other'"],
+    ['identity', 'DefinitionIdMismatch', "UPDATE cluster_machine_checkpoints SET definition_id = 'other'"],
     [
       'machine state',
       'InvalidCheckpoint',

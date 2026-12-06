@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { Machine } from '@typeonce/effect-machine'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
 import { Array, Data, Effect, Layer, Option, Ref } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { resumeEvent, WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
@@ -31,7 +31,7 @@ export const recordedCheckpoints = Effect.gen(function* () {
     fail: Effect.die,
     runId,
   })
-  return { events: Ref.get(recorded), services: Layer.merge(checkpoint, BrowserCrypto.layer) }
+  return { events: Ref.get(recorded), services: Layer.merge(checkpoint, SecureRandom.layerWebCrypto) }
 })
 
 type WireNativeNode = Data.TaggedEnum<{
@@ -100,7 +100,7 @@ export const resumeCommittedInvoke = Effect.fn('flowdeck.test.resumeCommittedDem
   const result = yield* Effect.gen(function* () {
     const wire = snapshot({ active: [{ path: '' }, { path: phase, value }], version: machineWireVersion })
     const restored = yield* Machine.decodeSnapshot(native, wire)
-    const ref = yield* Machine.resume(native, restored)
+    const ref = yield* LocalMachine.resume(native, restored)
     const boundary = yield* Machine.waitFor(ref, ({ state }) => states.matches(state, next))
     return Option.getOrThrow(states.get(boundary.state, next))
   }).pipe(Effect.scoped, Effect.provide(record.services))
@@ -111,7 +111,7 @@ export const startUntilApproval = Effect.fn('flowdeck.test.startDemoUntilApprova
   native,
   states,
 }: Implementation) {
-  const ref = yield* Machine.start(native)
+  const ref = yield* LocalMachine.start(native)
   const boundary = yield* Machine.waitFor(ref, ({ state }) => states.matches(state, 'approval'))
   const data = Option.getOrThrow(states.get(boundary.state, 'approval'))
   const encoded = yield* Machine.encodeSnapshot(native, boundary.state)
@@ -126,7 +126,7 @@ const fromCheckpoint = Effect.fn('flowdeck.test.openRestoredDemoCheckpoint')(fun
   encoded: Waiting['encoded'],
 ) {
   const state = yield* Machine.decodeSnapshot(native, encoded)
-  return yield* Machine.resume(native, state)
+  return yield* LocalMachine.resume(native, state)
 })
 
 export const restoreThroughCompletion = Effect.fn('flowdeck.test.restoreDemoThroughCompletion')(function* (

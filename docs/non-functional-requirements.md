@@ -1,0 +1,32 @@
+# Non-functional requirements
+
+This reference describes the controls in the Cloudflare Worker application. The retained Rust application has separate limits.
+
+| Control                    | Enforcement                                                                                                                                                                                                                         | Verification                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Frontend admission         | Global Effect HTTP middleware checks trusted Cloudflare Access and the configured audience before route handling, including asset requests. Browser commands also check the same origin before reading a body.                      | `src/core/worker/frontend/assembly.test.ts`, `tests/integration/frontend-native-routes.test.ts`       |
+| Private mutation admission | The frontend calls the private Control Worker through a static service binding. Control middleware rejects mutation requests with an `Origin` header before parsing the body.                                                       | `src/core/worker/control/feature/router.test.ts`                                                      |
+| Run creation body size     | The frontend form route and the Control JSON route apply the same 256 KiB budget. Effect counts encoded request bytes even when `Content-Length` is absent. An oversized request returns HTTP 413 without calling the next service. | `tests/integration/frontend-native-routes.test.ts`, `src/core/worker/control/feature/router.test.ts`  |
+| Workflow input validation  | The workflow owns field schemas and uses the same length bounds for server validation and form metadata. HTML restrictions do not replace server validation.                                                                        | `src/user-land/workflow/development/feature/model.test.ts`                                            |
+| RPC failure disclosure     | RPC returns only schema-encoded JSON. A worker logs the original failure with an error ID and sends safe problem details. See [RPC boundaries](rpc-boundaries.md).                                                                  | `tests/rpc-boundary.test.ts`, `tests/integration/rpc-operation-logging.test.ts`                       |
+| Commit and recovery        | D1 commits the receipt, snapshot, and events before acknowledgment. Recovery uses the committed state and the pinned workflow version. Each workflow owns reconciliation of external operations.                                    | `tests/integration/d1-workflow-restoration.test.ts`, `tests/integration/development-recovery.test.ts` |
+
+## HTTP body and field limits
+
+`RunCreationBodyBudget` supplies Effect's `HttpServerRequest.MaxBodySize` at router registration. `schemaBodyUrlParams` and `schemaBodyJson` enforce the same budget through the Effect Web Request reader. Do not rely on the size header alone or on a schema check after buffering an unbounded request. The frontend accepts only `application/x-www-form-urlencoded` for the start form and returns HTTP 415 for other media types. Resume routes do not decode a body.
+
+Field limits apply to decoded values, not wire bytes. The Pi development task accepts up to 16,000 UTF-16 code units, rejects whitespace-only text, and preserves the accepted text. The repository schema checks the parsed GitHub URL and limits its serialized length to 256 UTF-16 code units. The separate Pi turn prompt schema applies to generated prompts, not directly to the browser task field. The shared run-creation limit protects Worker allocations before decoding; it is not a D1 row limit or a bound on inference cost.
+
+## Cloudflare and operator controls
+
+- The zone controls network admission and maximum ingress size. Worker memory and execution limits protect the platform; exceeding them is not an application rejection or an assurance that Flowdeck stays within its cost budget. Use the [Workers platform limits](https://developers.cloudflare.com/workers/platform/limits/) for the applicable plan rather than copying its thresholds into every route.
+- Cloudflare Access policy and audience, configured Container resources, and billing alerts or spending controls belong to the deployment. Local Workerd does not attest that those settings are active in production. Use the [Containers pricing](https://developers.cloudflare.com/containers/pricing/) and [Workers spend management](https://developers.cloudflare.com/workers/platform/spend-management/) documentation to verify what is billed and what a configured limit can stop.
+- The workflow owns renewal and release of its development workspace. Waiting and failed runs intentionally retain the workspace for inspection; while it is running it can incur charges, and the current application has no hard retention deadline for those states. An operator must stop unneeded workspaces. See [cost and recovery limits](development-workflow-retention.md#cost-and-recovery-limits).
+- The application must bound its own fan-out, history reads, and inference work independently of platform limits. Run listings and complete run histories are not paginated today, so per-request read or response cost is not bounded by the ingress budget. Before larger deployment, decide retention and pagination together and measure run history and Container usage under realistic load.
+
+## Coverage limits
+
+- Handler body limits do not bound request concurrency, response size, run history, or data sent by internal RPC methods.
+- The application does not provide per-user or per-run authorization. See [Access and domain](architecture.md#access-and-domain).
+- A committed checkpoint does not guarantee exactly-once external operations. See [Workflow graphs](workflow-graphs.md) and [workspace retention](development-workflow-retention.md).
+- Local tests use `@effect/vitest` on the Vite+ Vitest runner. Playwright exercises the native local Worker application separately and does not verify production Access or routing.

@@ -1,6 +1,3 @@
-// oxlint-disable-next-line rules/no-node-imports -- Vite needs decoded native filesystem paths to bundle the fixture in Node.
-import { fileURLToPath } from 'node:url'
-
 import { Array, Data, Effect, Option, Predicate } from 'effect'
 import type { Scope } from 'effect'
 import { Miniflare } from 'miniflare'
@@ -14,12 +11,12 @@ export const compileRpcBoundary = async (): Promise<string> => {
   const compiled = await build({
     build: {
       lib: {
-        entry: fileURLToPath(new URL('fixtures/rpc-boundary-worker.ts', import.meta.url)),
+        entry: `${import.meta.dirname}/fixtures/rpc-boundary-worker.ts`,
         fileName: 'rpc-boundary-worker',
         formats: ['es'],
       },
       minify: false,
-      outDir: fileURLToPath(new URL('../tmp/rpc-boundary-build', import.meta.url)),
+      outDir: `${import.meta.dirname}/../tmp/rpc-boundary-build`,
       rolldownOptions: { external: ['cloudflare:workers'] },
       target: 'esnext',
       write: false,
@@ -40,15 +37,16 @@ export const compileRpcBoundary = async (): Promise<string> => {
 }
 
 type RpcBinding = Pick<Service<Parent>, 'logs' | 'start'>
-type WorkerName = 'child' | 'parent'
+type ObservationBindings = Readonly<{
+  CHILD_LOGS: Pick<RpcBinding, 'logs'>
+  PARENT: RpcBinding
+}>
 const compatibilityDate = '2026-07-30'
 
-const remote = (miniflare: Miniflare, name: WorkerName): Effect.Effect<RpcBinding> =>
-  Effect.promise(async () => {
-    const worker = await miniflare.getWorker(name)
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types native service entrypoints as Fetcher. The bundled Worker defines this RPC surface.
-    return worker as unknown as RpcBinding
-  })
+const observationBindings = {
+  CHILD_LOGS: { name: 'child' },
+  PARENT: { name: 'parent' },
+} satisfies Record<keyof ObservationBindings, { name: string }>
 
 const openWorker = (script: string): Effect.Effect<Miniflare, never, Scope.Scope> =>
   Effect.acquireRelease(
@@ -61,7 +59,7 @@ const openWorker = (script: string): Effect.Effect<Miniflare, never, Scope.Scope
               modules: true,
               name: 'parent',
               script,
-              serviceBindings: { CHILD: { entrypoint: 'Child', name: 'child' } },
+              serviceBindings: { ...observationBindings, CHILD: { entrypoint: 'Child', name: 'child' } },
             },
             { compatibilityDate, modules: true, name: 'child', script },
           ],
@@ -72,7 +70,8 @@ const openWorker = (script: string): Effect.Effect<Miniflare, never, Scope.Scope
 
 export const openRpcBoundary = Effect.fn('flowdeck.test.openRpcBoundary')(function* (script: string) {
   const worker = yield* openWorker(script)
-  const parent = yield* remote(worker, 'parent')
-  const child = yield* remote(worker, 'child')
+  const { CHILD_LOGS: child, PARENT: parent } = yield* Effect.promise(async () =>
+    worker.getBindings<ObservationBindings>('parent'),
+  )
   return { child, parent }
 })

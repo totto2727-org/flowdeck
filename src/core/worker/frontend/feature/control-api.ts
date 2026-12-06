@@ -40,7 +40,7 @@ const startRunRequest = HttpClientRequest.post(controlUrl('/runs'))
 
 const runPath = (runId: RunId): string => `/runs/${encodeURIComponent(runId)}`
 
-/** The only data capability exposed to Effront. Transport is supplied by the Worker. */
+/** The native frontend receives data through this Worker-supplied Control capability. */
 export class ControlApi extends Context.Service<
   ControlApi,
   Readonly<{

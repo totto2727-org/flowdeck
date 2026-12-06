@@ -1,5 +1,6 @@
 import { Machine } from '@typeonce/effect-machine'
-import { Effect, Option, Schema } from 'effect'
+import { Context, Effect, Option, Schema } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { ExternalError, InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { ExecutionId } from '@/core/feature/workflow/domain/identity'
@@ -7,7 +8,11 @@ import type { RunStatus } from '@/core/feature/workflow/domain/model'
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
 
-// Native approval and publish codecs use this field order in persisted snapshots.
+export const demoInvokeServices = Effect.map(SecureRandom.SecureRandom, (crypto) =>
+  Context.make(SecureRandom.SecureRandom, crypto),
+)
+
+// oxlint-disable-next-line eslint/sort-keys -- Keep the native approval and publish snapshot bytes inside D1 commit receipts.
 const prepared = {
   prepareExecutionId: ExecutionId,
   approvalExecutionId: ExecutionId,
@@ -24,7 +29,7 @@ export const DemoData = Schema.TaggedUnion({
 type DemoLabels = Readonly<{ prepare: string; publish: string }>
 const stateConfig = (labels: DemoLabels) =>
   ({
-    // Native document order defines graph node order and snapshot active-state order.
+    // oxlint-disable-next-line eslint/sort-keys -- The native Machine uses declaration order for projected graph nodes and active snapshot states.
     states: {
       Ready: {},
       prepare: DemoData.cases.prepare.annotate({ description: 'task', title: labels.prepare }),

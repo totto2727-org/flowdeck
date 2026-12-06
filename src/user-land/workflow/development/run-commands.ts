@@ -1,4 +1,4 @@
-import type { DurableObjectState } from 'alchemy/Cloudflare/Workers'
+import type { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect } from 'effect'
 import type { Layer } from 'effect'

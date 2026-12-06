@@ -1,8 +1,7 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { ConfigProvider, Effect, Function } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
-import { developmentAccess, FrontendSecurity, LocalSecurity, RuntimeSecurity } from '@/core/worker/frontend/access'
+import { developmentAccess, FrontendSecurity, LocalSecurity } from '@/core/worker/frontend/access'
 import { authorizeAccess } from '@/core/worker/frontend/access-auth'
 import { accessAudienceFromEnvironment } from '@/core/worker/frontend/assembly'
 import { HttpStatus } from '@/share/feature/http/status'
@@ -46,12 +45,6 @@ describe('final application composition', () => {
       const denied = yield* authorizeAccess(expected, absent).pipe(Effect.flip)
       expect(denied).toHaveProperty('_tag', 'AccessDenied')
       expect(denied).toHaveProperty('status', HttpStatus.unauthorized)
-    }),
-  )
-
-  live('provides no deployment resource props at the fixed runtime capture boundary', () =>
-    Effect.gen(function* () {
-      expect(yield* FrontendSecurity.pipe(Effect.provide(RuntimeSecurity))).toStrictEqual({})
     }),
   )
 })

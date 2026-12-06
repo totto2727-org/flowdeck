@@ -1,7 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, test } from '@effect/vitest'
 import { Array, Cause, Effect, Exit, Option, Result } from 'effect'
-import { describe, expect, expectTypeOf, test } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import { ExternalError, NotFound } from '@/core/feature/workflow/domain/errors'
 
@@ -21,7 +20,7 @@ import type { Rfc9457ProblemDetails } from './problem.ts'
 
 live('captures Crypto at initialization and responds repeatedly without operation-level provision', () =>
   Effect.gen(function* () {
-    const respond = yield* makeRpcResponse.pipe(Effect.provide(BrowserCrypto.layer))
+    const respond = yield* makeRpcResponse.pipe(Effect.provide(SecureRandom.layerWebCrypto))
     const operation = Effect.fail(new NotFound({ resource: 'private' }))
     const first = respond('first')(operation)
     expectTypeOf(first).toEqualTypeOf<Effect.Effect<string>>()

@@ -1,6 +1,5 @@
-import { layer } from '@effect/vitest'
+import { expect, layer } from '@effect/vitest'
 import { Effect, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { WorkerShellHost } from './worker-shell-host.fixture.ts'
 

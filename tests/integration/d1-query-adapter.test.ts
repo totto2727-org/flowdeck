@@ -1,8 +1,7 @@
-import { live } from '@effect/vitest'
+import { expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { defineQuery } from '@totto2727/reylo'
 import { QueryDecodeError, QueryExecutor } from '@totto2727/reylo/effect'
 import { Data, Effect, Exit, Fiber, Predicate } from 'effect'
-import { expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 import { execute } from '@/core/feature/workflow/services/database'

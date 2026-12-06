@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import reylo from '@totto2727/reylo/vite'
 import { Effect } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import type { RunId } from '@/core/feature/workflow/domain/identity'
 import { makeRpcResponse } from '@/core/feature/workflow/rpc/boundary'
@@ -43,5 +43,5 @@ export default DemoWorkflow.make(
     main: import.meta.url,
     workersDev: { enabled: false, previewsEnabled: false },
   },
-  entry.pipe(Effect.provide(BrowserCrypto.layer)),
+  entry.pipe(Effect.provide(SecureRandom.layerWebCrypto)),
 )

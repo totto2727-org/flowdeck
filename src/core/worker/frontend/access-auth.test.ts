@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { ConfigProvider, Effect, Function } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { HttpStatus } from '@/share/feature/http/status'
 

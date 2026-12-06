@@ -1,4 +1,4 @@
-import { Container } from 'alchemy/Cloudflare/Containers'
+import { Container } from '@alchemy.run/cloudflare/Containers'
 import { Config, Effect, Option } from 'effect'
 
 export class PiContainer extends Container<PiContainer>()(

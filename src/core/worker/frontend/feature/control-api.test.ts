@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, vi } from '@effect/vitest'
 import { Array, DateTime, Effect, SemVer } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
-import { describe, expect, vi } from 'vite-plus/test'
 
 import { ControlError, makeControlApi } from './control-api.ts'
 

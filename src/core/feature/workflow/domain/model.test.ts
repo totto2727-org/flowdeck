@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, DateTime, Result, Schema, SemVer } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { CreateRun, GraphDefinition, NodeShape, Run, RunEvent, RunState, WorkflowVersion } from './model.ts'
 

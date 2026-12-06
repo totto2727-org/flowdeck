@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
-import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
 import type { Scope } from 'effect'
 import { Effect, Result, Schema } from 'effect'
 import { HttpEffect } from 'effect/http'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeControl } from './control.ts'
 

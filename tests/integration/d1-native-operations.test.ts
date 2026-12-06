@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
-import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
+import type { PreparedStatement } from '@alchemy.run/cloudflare/D1'
+import { expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { Data, Effect, Exit, Fiber, Layer } from 'effect'
-import { expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeD1Batch } from '@/core/feature/d1/batch'
 import { D1Client } from '@/core/feature/d1/client'

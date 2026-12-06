@@ -1,5 +1,5 @@
+import { makeQueryDatabaseClientFrom } from '@alchemy.run/cloudflare/D1'
 import type { D1Database } from '@cloudflare/workers-types'
-import { makeQueryDatabaseClientFrom } from 'alchemy/Cloudflare/D1'
 import { Context, Effect, Layer } from 'effect'
 
 import { D1Client } from './client.ts'

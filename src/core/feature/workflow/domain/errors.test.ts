@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, test } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, test } from '@effect/vitest'
 
 import { Conflict, ExternalError, StorageConflict } from './errors.ts'
 

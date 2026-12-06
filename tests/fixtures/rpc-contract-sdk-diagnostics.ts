@@ -1,4 +1,4 @@
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
 import { ErrorTag } from 'alchemy/Rpc'
 import { Array, Cause, Context, Data, Effect, Layer, Logger, Option } from 'effect'
 import { HttpRouter } from 'effect/http'

@@ -1,6 +1,6 @@
 import { createPiTools } from '@cloudflare/computer/tools/pi-ai'
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Option, Predicate } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { missingGreeting, replayWorkspaceTool, workspaceFixture } from './workspace.fixture.ts'
 import { CONTAINER_BACKEND, createWorkspaceTools, WORKER_SHELL_BACKEND } from './workspace.ts'

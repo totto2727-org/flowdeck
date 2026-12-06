@@ -1,8 +1,8 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { Effect, Result, Schema } from 'effect'
-import { TestCrypto } from 'effect/testing'
-import { describe, expect, test } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
+
+import { deterministicSecureRandom } from '@/share/feature/identity/test-random.fixture'
 
 import { makePrefixedUUIDv4, UserDefinedId } from './id.ts'
 
@@ -83,7 +83,7 @@ describe('prefixed cryptographic random identities', () => {
       const task = makePrefixedUUIDv4('task')
       const nextRepository = repository.make
       const [first, second, taskId] = yield* Effect.all([nextRepository, nextRepository, task.make]).pipe(
-        Effect.provide(BrowserCrypto.layer),
+        Effect.provide(SecureRandom.layerWebCrypto),
       )
       expect(first).not.toBe(second)
       const repositoryId = Schema.is(repository.schema)
@@ -116,7 +116,7 @@ describe('cryptographic identity generation with explicit Effect services', () =
   live.each(prefixes)('generates valid distinct %s IDs through the real Crypto layer', (kind) =>
     Effect.gen(function* () {
       const { schema, make } = makePrefixedUUIDv4(kind)
-      const [first, second] = yield* Effect.all([make, make]).pipe(Effect.provide(BrowserCrypto.layer))
+      const [first, second] = yield* Effect.all([make, make]).pipe(Effect.provide(SecureRandom.layerWebCrypto))
       expect(first).not.toBe(second)
       expect([first, second].every(Schema.is(schema))).toBe(true)
     }),
@@ -126,7 +126,7 @@ describe('cryptographic identity generation with explicit Effect services', () =
     Effect.gen(function* () {
       const { decode, encode, identity } = scenario
       const { makeGenerator } = identity
-      const generate = yield* makeGenerator.pipe(Effect.provide(BrowserCrypto.layer))
+      const generate = yield* makeGenerator.pipe(Effect.provide(SecureRandom.layerWebCrypto))
       const first = yield* generate()
       const second = yield* generate()
       expect(first).not.toBe(second)
@@ -139,14 +139,14 @@ describe('cryptographic identity generation with explicit Effect services', () =
     }),
   )
 
-  live('uses the Crypto service supplied at execution time and supports deterministic TestCrypto', () =>
+  live('uses the SecureRandom service supplied at execution time and supports deterministic test randomness', () =>
     Effect.gen(function* () {
       const { schema, make } = makePrefixedUUIDv4('test')
       const generate = Effect.all([make, make])
       const runWithSeed = (
         seed: string,
       ): Effect.Effect<Effect.Success<typeof generate>, Effect.Error<typeof generate>> =>
-        generate.pipe(Effect.provide(TestCrypto.layer(seed)), Effect.provide(BrowserCrypto.layer))
+        generate.pipe(Effect.provide(deterministicSecureRandom(seed)))
       const [first, sameSeed, otherSeed] = yield* Effect.all([
         runWithSeed('first-seed'),
         runWithSeed('first-seed'),

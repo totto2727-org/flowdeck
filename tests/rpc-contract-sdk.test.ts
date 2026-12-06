@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
+import { expect, live } from '@effect/vitest'
 import { Cause, Effect, Exit, Function, Predicate } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { Conflict, ExternalError } from '@/core/feature/workflow/domain/errors'
 import { rpcCall, rpcCommandResult, RpcRunsResponse, rpcValue } from '@/core/feature/workflow/rpc/contract'

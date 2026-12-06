@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Cause, Effect, Exit } from 'effect'
 import { HttpServerResponse } from 'effect/http'
-import { expect } from 'vite-plus/test'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 import { operationFailureLogging } from '@/share/feature/operation-logging'

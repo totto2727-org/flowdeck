@@ -9,6 +9,7 @@ const decodeMetadata = Schema.decodeUnknownOption(metadata)
 const decodeGraph = Schema.decodeResult(GraphDefinition)
 
 type NativeGraph = Readonly<{
+  edgeLabels?: Readonly<Record<string, string>>
   graphId: string
   nodes: Readonly<Machine.Machine.StateNode[]>
   transitions: Readonly<Machine.Machine.TransitionDefinition[]>
@@ -47,7 +48,7 @@ const makeDestinationFinder = (
 
 const transitionLabel = (transition: Transition, branch: Transition['branches'][number]): string => {
   if (branch.type === 'branch') {
-    return branch.title
+    return branch.key
   }
   const { trigger } = transition
   if (trigger.type === 'event') {
@@ -69,9 +70,10 @@ const edgeCandidates = (options: NativeGraph, visible: VisibleNodes): Edge[] => 
         return []
       }
       const label = transitionLabel(transition, branch)
-      return Array.flatMap(destinations(branch.target), (target) =>
-        target === source ? [] : [{ label, source, target }],
-      )
+      return Array.flatMap(destinations(branch.target), (target) => {
+        const edgeLabel = options.edgeLabels?.[`${source}-${target}`] ?? label
+        return target === source ? [] : [{ label: edgeLabel, source, target }]
+      })
     })
   })
 }

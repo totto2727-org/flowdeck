@@ -1,6 +1,6 @@
+import type { PreparedStatement } from '@alchemy.run/cloudflare/D1'
 import type { ParamsArg, StandardQueryV1 } from '@totto2727/reylo'
 import * as QueryEffect from '@totto2727/reylo/effect'
-import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
 import { Effect, Layer } from 'effect'
 
 import { makeD1Batch } from './batch.ts'

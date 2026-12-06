@@ -1,4 +1,5 @@
-import { Cause, Crypto, Data, Effect, Match, Option, Record, Result, Schema } from 'effect'
+import { Cause, Data, Effect, Match, Option, Record, Result, Schema } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import {
   Conflict,
@@ -68,7 +69,7 @@ class InvalidRpcResponse extends Data.TaggedError('InvalidRpcResponse')<Readonly
 
 /** Capture the native Crypto dependency once when composing a Worker implementation. */
 export const makeRpcResponse = Effect.map(
-  Crypto.Crypto,
+  SecureRandom.SecureRandom,
   (crypto) =>
     (operation: string) =>
     <A extends Schema.Json, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<string, never, R> =>
@@ -79,7 +80,7 @@ export const makeRpcResponse = Effect.map(
             return Effect.interrupt
           }
           return Effect.gen(function* () {
-            const uuid = yield* crypto.randomUUIDv4().pipe(Effect.orDie)
+            const uuid = yield* crypto.uuidV4().pipe(Effect.orDie)
             const errorId: Rfc9457ProblemDetails['instance'] = `urn:uuid:${uuid}`
             const error = Option.getOrUndefined(Cause.findErrorOption(cause))
             const classification = classify(error)
@@ -100,7 +101,9 @@ export const makeRpcResponse = Effect.map(
  */
 export const rpcResponse =
   (operation: string) =>
-  <A extends Schema.Json, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<string, never, R | Crypto.Crypto> =>
+  <A extends Schema.Json, E, R>(
+    effect: Effect.Effect<A, E, R>,
+  ): Effect.Effect<string, never, R | SecureRandom.SecureRandom> =>
     Effect.flatMap(makeRpcResponse, (respond) => respond(operation)(effect))
 
 /**

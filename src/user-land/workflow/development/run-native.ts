@@ -1,5 +1,5 @@
-import { Request } from 'alchemy/Cloudflare/Workers'
-import type { WebSocket } from 'alchemy/Cloudflare/Workers/WebSocket'
+import { Request } from '@alchemy.run/cloudflare/Workers'
+import type { WebSocket } from '@alchemy.run/cloudflare/Workers/WebSocket'
 import { Effect } from 'effect'
 import { HttpServerResponse } from 'effect/http'
 

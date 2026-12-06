@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Effect, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { expect } from 'vite-plus/test'
 
 import { RunDetail } from '@/core/feature/workflow/domain/model'
 import { ApiRoutes } from '@/core/worker/control/feature/router'

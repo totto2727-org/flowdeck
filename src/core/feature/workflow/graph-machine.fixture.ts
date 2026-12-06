@@ -17,7 +17,6 @@ type Execute = (phase: string) => void
 export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')((execute: Execute) =>
   Effect.sync(() =>
     Machine.make({
-      branches: { handoff: { verify: { target: 'verify', title: 'implementation complete' } } },
       effects: {
         implement: Effect.sync(() => {
           execute('implement')
@@ -35,7 +34,7 @@ export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')
         completed: {},
         implement: {
           initial: { target: 'implement.submit' },
-          onDone: { branches: 'handoff', resolve: ({ select }) => select.verify() },
+          onDone: { target: 'verify' },
           states: {
             accepted: {},
             submit: { invoke: { onDone: { target: 'implement.accepted' }, src: 'implement' } },
@@ -91,7 +90,7 @@ export const alternativeGraph = Machine.make({
   initial: { target: 'approval' },
   states: {
     approval: {
-      // Native transition order determines the projected combined edge label.
+      // oxlint-disable-next-line eslint/sort-keys -- The native on map orders the combined edge label and needs literal event keys for type checking.
       on: { Resume: { target: 'publish' }, Approve: { target: 'publish' } },
     },
     completed: {},
