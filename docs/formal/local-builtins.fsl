@@ -1,0 +1,213 @@
+fsl 5
+
+// One fresh retained run, or one rejected request. The choice represents the parity of the choose task's fresh UUID.
+spec LocalBuiltins {
+  enum Sample {
+    DemoDefault, DemoTrim, DemoWide, DemoBlank, DemoLong, DemoLow, DemoHigh, DemoFraction, DemoShape, DemoExtra, ReviewDefault, ReviewTrim, ReviewWide, SubjectBlank, ReviewerBlank, SubjectLong, ReviewerLong, ReviewShape, ReviewExtra, Ten, Fifteen, Unregistered
+  }
+
+  enum Profile {
+    NoInput, ManualBranch, TrimmedDemo, WideDemo, Release, TrimmedReview, WideReview, Scheduled, Overlapping
+  }
+
+  enum Origin {
+    NotStarted, Manual, CronTen, CronFifteen
+  }
+
+  enum Stage {
+    Fresh, Active, Finished, BadInput, UnknownSchedule
+  }
+
+  enum Node {
+    NoNode, Prepare, ChooseRoute, YesPath, FallbackPath, Converge, Complete, Receive, Inspect, Approve, Archive
+  }
+
+  enum Edge {
+    NoEdge, PrepareToChoose, ChooseToYes, ChooseToFallback, YesToConverge, FallbackToConverge, ConvergeToComplete, ReceiveToInspect, InspectToApprove, ApproveToArchive
+  }
+
+  enum Parity {
+    Unset, Even, Odd
+  }
+
+  type Depth = 0..5
+  state {
+    sample: Sample, input: Profile, origin: Origin, stage: Stage, current: Node, last: Node, edge: Edge, parity: Parity, depth: Depth
+  }
+
+  init {
+    sample = DemoDefault input = NoInput origin = NotStarted stage = Fresh current = NoNode last = NoNode edge = NoEdge parity = Unset depth = 0
+  }
+
+  def schedule(s: Sample) = s == Ten or s == Fifteen or s == Unregistered
+  def normalize(s: Sample) = if s == DemoDefault then ManualBranch else if s == DemoTrim then TrimmedDemo else if s == DemoWide then WideDemo else if s == ReviewDefault then Release else if s == ReviewTrim then TrimmedReview else if s == ReviewWide then WideReview else NoInput
+  def review(i: Profile) = i == Release or i == TrimmedReview or i == WideReview
+  @requirement("MODEL-BLT-001", "Parse a caller-supplied manual input before allocating a run")
+  action launch(s: Sample) {
+    requires stage == Fresh and not schedule(s)
+    let i = normalize(s)
+    sample = s input = i origin = if i == NoInput then NotStarted else Manual
+    current = if i == NoInput then NoNode else if review(i) then Receive else Prepare
+    stage = if i == NoInput then BadInput else Active
+  }
+
+  @requirement("MODEL-BLT-002", "Dispatch an installed schedule using its own input and cron identity")
+  action fire(s: Sample) {
+    requires stage == Fresh and schedule(s)
+    sample = s input = if s == Ten then Scheduled else if s == Fifteen then Overlapping else NoInput
+    origin = if s == Ten then CronTen else if s == Fifteen then CronFifteen else NotStarted
+    stage = if s == Unregistered then UnknownSchedule else Active current = if s == Unregistered then NoNode else Prepare
+  }
+
+  def outgoing(n: Node, p: Parity) = if n == Prepare then PrepareToChoose else if n == ChooseRoute then(if p == Even then ChooseToYes else ChooseToFallback) else if n == YesPath then YesToConverge else if n == FallbackPath then FallbackToConverge else if n == Converge then ConvergeToComplete else if n == Receive then ReceiveToInspect else if n == Inspect then InspectToApprove else if n == Approve then ApproveToArchive else NoEdge
+  def destination(e: Edge) = if e == PrepareToChoose then ChooseRoute else if e == ChooseToYes then YesPath else if e == ChooseToFallback then FallbackPath else if e == YesToConverge or e == FallbackToConverge then Converge else if e == ConvergeToComplete then Complete else if e == ReceiveToInspect then Inspect else if e == InspectToApprove then Approve else Archive
+  @requirement("MODEL-BLT-003", "Complete the current node, publish its chosen edge, and retain the terminal node without an outgoing edge")
+  action finish(p: Parity) {
+    requires stage == Active and(if current == ChooseRoute then p != Unset else p == Unset)
+    let e = outgoing(current, p)
+    edge = e last = current current = if e == NoEdge then current else destination(e)
+    stage = if e == NoEdge then Finished else Active depth = depth + 1
+    parity = if current == ChooseRoute then p else parity
+    ensures input == old(input) and origin == old(origin)
+  }
+
+  @requirement("MODEL-BLT-004", "Allow observation after a terminal outcome without replaying work")
+  action observe() {
+    requires stage == Finished or stage == BadInput or stage == UnknownSchedule
+  }
+
+  @requirement("MODEL-BLT-005", "Rejected inputs or unregistered schedules allocate no run and execute no node")
+  invariant EmptyRejection {
+    (stage == BadInput or stage == UnknownSchedule) => input == NoInput and origin == NotStarted and current == NoNode and depth == 0
+  }
+
+  @requirement("MODEL-BLT-006", "Only the two installed demo schedules can produce a cron run")
+  invariant OriginIsolation {
+    (origin == CronTen => sample == Ten and input == Scheduled) and(origin == CronFifteen => sample == Fifteen and input == Overlapping) and(origin == Manual => not schedule(sample)) and(review(input) => origin == Manual)
+  }
+
+  @requirement("MODEL-BLT-007", "Task token parity selects exactly one demo branch and review never selects one")
+  invariant Branch {
+    (current == YesPath => parity == Even) and(current == FallbackPath => parity == Odd) and(review(input) => parity == Unset)
+  }
+
+  @requirement("MODEL-BLT-008", "Each legal path terminates at its graph's terminal node after its prescribed number of steps")
+  invariant EndShape {
+    stage == Finished => edge == NoEdge and current == last and(if review(input) then current == Archive and depth == 4 else current == Complete and depth == 5)
+  }
+
+  @requirement("MODEL-BLT-009", "The even chooser token takes yes_path before convergence")
+  reachable DemoEven {
+    sample == DemoTrim and parity == Even and stage == Finished
+  }
+
+  @requirement("MODEL-BLT-010", "The odd chooser token takes fallback_path before convergence")
+  reachable DemoOdd {
+    sample == DemoTrim and parity == Odd and stage == Finished
+  }
+
+  @requirement("MODEL-BLT-011", "Review reaches archive without a decision signal or approval request")
+  reachable ReviewLinear {
+    sample == ReviewTrim and stage == Finished
+  }
+
+  @requirement("MODEL-BLT-012", "Submit the catalog default as explicit manual demo input")
+  reachable DemoDefaultAccepted {
+    sample == DemoDefault and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-013", "Accept eighty Unicode scalars and the maximum 2000 millisecond delay")
+  reachable DemoWideAccepted {
+    sample == DemoWide and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-014", "Submit the catalog default as explicit manual review input")
+  reachable ReviewDefaultAccepted {
+    sample == ReviewDefault and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-015", "Accept eighty Unicode scalars in both review fields")
+  reachable ReviewWideAccepted {
+    sample == ReviewWide and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-016", "Use the ten-second schedule input, not manual defaults")
+  reachable TenAccepted {
+    sample == Ten and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-017", "Use the fifteen-second overlap schedule input and identity")
+  reachable FifteenAccepted {
+    sample == Fifteen and stage == Active and depth == 0
+  }
+
+  @requirement("MODEL-BLT-018", "Reject a demo label containing only Unicode whitespace")
+  reachable DemoBlankRejected {
+    sample == DemoBlank and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-019", "Reject an untrimmed eighty-one-scalar label that would fit after trimming")
+  reachable DemoLongRejected {
+    sample == DemoLong and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-020", "Reject a demo delay of 99 milliseconds")
+  reachable DemoLowRejected {
+    sample == DemoLow and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-021", "Reject a demo delay of 2001 milliseconds")
+  reachable DemoHighRejected {
+    sample == DemoHigh and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-022", "Reject a fractional demo delay rather than rounding it")
+  reachable DemoFractionRejected {
+    sample == DemoFraction and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-023", "Reject review fields submitted to demo")
+  reachable DemoShapeRejected {
+    sample == DemoShape and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-024", "Reject an extra member on an otherwise valid demo request")
+  reachable DemoExtraRejected {
+    sample == DemoExtra and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-025", "Reject a whitespace-only review subject")
+  reachable SubjectBlankRejected {
+    sample == SubjectBlank and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-026", "Reject a whitespace-only reviewer")
+  reachable ReviewerBlankRejected {
+    sample == ReviewerBlank and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-027", "Reject an eighty-one-scalar subject before trimming")
+  reachable SubjectLongRejected {
+    sample == SubjectLong and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-028", "Reject an eighty-one-scalar reviewer before trimming")
+  reachable ReviewerLongRejected {
+    sample == ReviewerLong and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-029", "Reject demo fields submitted to review")
+  reachable ReviewShapeRejected {
+    sample == ReviewShape and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-030", "Reject an extra member on an otherwise valid review request")
+  reachable ReviewExtraRejected {
+    sample == ReviewExtra and stage == BadInput
+  }
+
+  @requirement("MODEL-BLT-031", "The review workflow ID does not identify a registered schedule")
+  reachable NoReviewSchedule {
+    sample == Unregistered and stage == UnknownSchedule
+  }
+}
