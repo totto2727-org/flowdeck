@@ -1,0 +1,155 @@
+fsl 5
+
+// One run-scoped PiHarness sandbox adapter boundary (C12).
+// Models ensureSession, submitTurn, getTurn, and complete over ROOT_SESSION ("1")
+// without claiming live LLM inference or Container network availability.
+spec PiHostSandbox {
+  enum RunStatus {
+    RunActive, RunCompleted
+  }
+
+  enum HarnessTurn {
+    TurnAbsent, TurnPending, TurnDone, TurnFailed, TurnInvalidId
+  }
+
+  enum Op {
+    OpIdle, OpEnsure, OpSubmit, OpGetTurn, OpComplete
+  }
+
+  enum Outcome {
+    OutNone, OutSessionActive, OutSessionCompleted,
+    OutTurnRunning, OutTurnCompleted, OutTurnFailed, OutTurnAbsent,
+    OutExternalError
+  }
+
+  state {
+    runStatus: RunStatus, turn: HarnessTurn, initFault: Bool,
+    op: Op, outcome: Outcome, usedRootSession: Bool, waitCalled: Bool
+  }
+
+  init {
+    runStatus = RunActive turn = TurnAbsent initFault = false
+    op = OpIdle outcome = OutNone usedRootSession = true waitCalled = false
+  }
+
+  @requirement("REQ-PIHOST-001", "Configure the durable run status and synthetic harness fault state before a callback")
+  action arrange(r: RunStatus, t: HarnessTurn, fault: Bool) {
+    runStatus = r turn = t initFault = fault
+    op = OpIdle outcome = OutNone usedRootSession = true waitCalled = false
+  }
+
+  @requirement("REQ-PIHOST-002", "ensureSession initializes the harness and projects completed or active status on ROOT_SESSION")
+  action ensureSession() {
+    op = OpEnsure usedRootSession = true waitCalled = false
+    outcome = if initFault then OutExternalError else if runStatus == RunCompleted then OutSessionCompleted else OutSessionActive
+  }
+
+  @requirement("REQ-PIHOST-003", "submitTurn dispatches to ROOT_SESSION and returns a running receipt or ExternalError on invalid ID")
+  action submitTurn() {
+    op = OpSubmit usedRootSession = true waitCalled = false
+    if turn == TurnInvalidId {
+      outcome = OutExternalError
+    }
+
+    else {
+      turn = TurnPending
+      outcome = OutTurnRunning
+    }
+  }
+
+  @requirement("REQ-PIHOST-004", "getTurn checks pending before wait, returns None only on not_found, and validates returned command IDs")
+  action getTurn() {
+    op = OpGetTurn usedRootSession = true
+    if turn == TurnPending {
+      waitCalled = false
+      outcome = OutTurnRunning
+    }
+
+    else {
+      waitCalled = true
+      outcome = if turn == TurnAbsent then OutTurnAbsent else if turn == TurnDone then OutTurnCompleted else if turn == TurnFailed then OutTurnFailed else OutExternalError
+    }
+  }
+
+  @requirement("REQ-PIHOST-005", "complete rejects while any ROOT_SESSION operation is still pending and otherwise completes the session")
+  action complete() {
+    op = OpComplete usedRootSession = true waitCalled = false
+    outcome = if turn == TurnPending then OutExternalError else OutSessionCompleted
+  }
+
+  @requirement("INV-PIHOST-006", "Every Pi host callback operates exclusively on the run-scoped ROOT_SESSION")
+  invariant AlwaysRootSession {
+    usedRootSession
+  }
+
+  @requirement("INV-PIHOST-007", "Pending turns are reported from pending() without calling wait(), and complete() never succeeds while work is pending")
+  invariant PendingBlocksWaitAndComplete {
+    (op == OpGetTurn and turn == TurnPending => outcome == OutTurnRunning and not waitCalled) and
+    (op == OpComplete and turn == TurnPending => outcome == OutExternalError)
+  }
+
+  @requirement("INV-PIHOST-008", "Turn absence is reported only for authoritative not_found, never for pending or failed turns")
+  invariant AuthoritativeAbsence {
+    outcome == OutTurnAbsent => op == OpGetTurn and turn == TurnAbsent and waitCalled
+  }
+
+  @requirement("REQ-PIHOST-009", "ensureSession reports active session for non-completed run")
+  reachable EnsureActive {
+    op == OpEnsure and outcome == OutSessionActive
+  }
+
+  @requirement("REQ-PIHOST-010", "ensureSession reports completed session for completed run")
+  reachable EnsureCompleted {
+    op == OpEnsure and outcome == OutSessionCompleted
+  }
+
+  @requirement("REQ-PIHOST-011", "ensureSession maps initialization failure to ExternalError")
+  reachable EnsureFault {
+    op == OpEnsure and outcome == OutExternalError
+  }
+
+  @requirement("REQ-PIHOST-012", "submitTurn then getTurn reports running without invoking wait")
+  reachable SubmitThenPendingPoll {
+    op == OpGetTurn and turn == TurnPending and outcome == OutTurnRunning and not waitCalled
+  }
+
+  @requirement("REQ-PIHOST-013", "getTurn returns None only for authoritative not_found")
+  reachable PollNotFound {
+    op == OpGetTurn and outcome == OutTurnAbsent
+  }
+
+  @requirement("REQ-PIHOST-014", "getTurn projects a completed turn receipt")
+  reachable PollDone {
+    op == OpGetTurn and outcome == OutTurnCompleted
+  }
+
+  @requirement("REQ-PIHOST-015", "getTurn projects a failed turn receipt as sdk_failure")
+  reachable PollFailed {
+    op == OpGetTurn and outcome == OutTurnFailed
+  }
+
+  @requirement("REQ-PIHOST-016", "Invalid operationId from harness is rejected with ExternalError")
+  reachable PollInvalidCommandId {
+    op == OpGetTurn and turn == TurnInvalidId and outcome == OutExternalError
+  }
+
+  @requirement("REQ-PIHOST-017", "complete rejects when pending work remains")
+  reachable CompleteBlockedByPending {
+    op == OpComplete and turn == TurnPending and outcome == OutExternalError
+  }
+
+  @requirement("REQ-PIHOST-018", "complete succeeds when no pending work remains")
+  reachable CompleteWhenIdle {
+    op == OpComplete and turn == TurnDone and outcome == OutSessionCompleted
+  }
+
+  @requirement("REQ-PIHOST-019", "submitTurn dispatches to ROOT_SESSION and returns a running receipt")
+  reachable SubmitRunning {
+    op == OpSubmit and turn == TurnPending and outcome == OutTurnRunning
+  }
+
+  @requirement("REQ-PIHOST-020", "submitTurn rejects an invalid operationId returned by the harness")
+  reachable SubmitInvalidCommandId {
+    op == OpSubmit and turn == TurnInvalidId and outcome == OutExternalError
+  }
+}

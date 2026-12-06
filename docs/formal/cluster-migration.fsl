@@ -1,0 +1,118 @@
+fsl 5
+
+// One populated address, one retained historical request, one fresh candidate.
+// The old physical bytes are observable independently of the current public codec.
+spec ClusterMigration {
+  enum Phase {
+    Before, Migrated, Reopened
+  }
+
+  enum Encoding {
+    Legacy, Current
+  }
+
+  enum Action {
+    Idle, Upgrade, Restart, Load, LoadForRequest, RetryOld, SkipRevision, Replace
+  }
+
+  enum Reply {
+    None, MigrationDone, Restarted, PersistenceFailure, Loaded, Duplicate, Conflict, Committed
+  }
+
+  state {
+    phase: Phase, encoding: Encoding, oldReceipt: Bool, newReceipt: Bool, replacedAtRestart: Bool,
+    last: Action, reply: Reply
+  }
+
+  init {
+    phase = Before encoding = Legacy oldReceipt = true newReceipt = false replacedAtRestart = false
+    last = Idle reply = None
+  }
+
+  @requirement("REQ-CLMIG-001", "Upgrade preserves legacy origin text, snapshot bytes and historical receipt")
+  action upgrade() {
+    requires phase == Before
+    phase = Migrated last = Upgrade reply = MigrationDone
+  }
+
+  @requirement("REQ-CLMIG-002", "Reopening the same storage does not repair or replace data")
+  action restart() {
+    requires phase == Migrated
+    phase = Reopened replacedAtRestart = encoding == Current last = Restart reply = Restarted
+  }
+
+  @requirement("REQ-CLMIG-003", "Both read methods fail decoding legacy checkpoint rather than return an absent or fabricated value")
+  action read(a: Action) {
+    requires phase != Before
+    requires a == Load or a == LoadForRequest
+    last = a reply = if encoding == Legacy then PersistenceFailure else Loaded
+  }
+
+  @requirement("REQ-CLMIG-004", "Retained old receipt deduplicates without decoding the incompatible checkpoint")
+  action retryOld() {
+    requires phase != Before
+    last = RetryOld reply = if oldReceipt then Duplicate else Conflict
+  }
+
+  @requirement("REQ-CLMIG-005", "Fresh revision must directly follow the stored revision including a migrated default")
+  action skipRevision() {
+    requires phase != Before
+    last = SkipRevision reply = if newReceipt then Duplicate else Conflict
+  }
+
+  @requirement("REQ-CLMIG-006", "Fresh revision two can replace legacy bytes at the raw storage boundary")
+  action replace() {
+    requires phase != Before
+    last = Replace reply = if newReceipt then Duplicate else Committed
+    if not newReceipt {
+      encoding = Current newReceipt = true
+    }
+  }
+
+  @requirement("INV-CLMIG-007", "The historical receipt survives the upgrade, reopening, and replacement")
+  invariant KeepsReceipt {
+    oldReceipt
+  }
+
+  @requirement("INV-CLMIG-008", "Only a committed replacement changes checkpoints and records the fresh request")
+  trans WriteBoundary {
+    if last == Replace and reply == Committed
+    then old(encoding) == Legacy and encoding == Current and not old(newReceipt) and newReceipt
+    else encoding == old(encoding) and newReceipt == old(newReceipt)
+  }
+
+  @requirement("INV-CLMIG-009", "Current-format state requires the new receipt")
+  invariant ReplacementMatchesReceipt {
+    (encoding == Current) == newReceipt
+  }
+
+  @requirement("INV-CLMIG-010", "A previously processed request wins even if old bytes are incompatible")
+  invariant OldReceiptWins {
+    last == RetryOld => reply == Duplicate
+  }
+
+  @requirement("REQ-CLMIG-011", "Cold legacy read fails")
+  reachable ColdLegacyLoad {
+    phase == Reopened and last == Load and reply == PersistenceFailure
+  }
+
+  @requirement("REQ-CLMIG-012", "Receipt read does not synthesize processed reply from incompatible snapshot")
+  reachable LegacyLoadForRequest {
+    last == LoadForRequest and reply == PersistenceFailure
+  }
+
+  @requirement("REQ-CLMIG-013", "Replay old ID successfully despite legacy bytes")
+  reachable LegacyDuplicate {
+    encoding == Legacy and last == RetryOld and reply == Duplicate
+  }
+
+  @requirement("REQ-CLMIG-014", "Skip a revision without manufacturing a replacement")
+  reachable LegacyGap {
+    encoding == Legacy and last == SkipRevision and reply == Conflict
+  }
+
+  @requirement("REQ-CLMIG-015", "Read modern checkpoint and both receipts after a cold reopen following replacement")
+  reachable ReopenReplacement {
+    phase == Reopened and replacedAtRestart and last == LoadForRequest and reply == Loaded
+  }
+}

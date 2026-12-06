@@ -1,0 +1,112 @@
+fsl 5
+
+// One pair of addresses, differing in exactly one of the four key components.
+// Checkpoint and receipt storage only; not a mailbox or handler execution model.
+spec ClusterStorage {
+  enum Address {
+    Primary, Neighbor
+  }
+
+  enum Command {
+    Empty, Initial, Fresh, Changed, Timer
+  }
+
+  enum Reply {
+    Idle, Committed, Duplicate, Conflict, PersistenceFailure
+  }
+
+  struct Slot {
+    checkpoint: Command, initial: Bool, fresh: Bool
+  }
+
+  def revision(c: Command) = if c == Empty then 0 else if c == Initial then 1 else if c == Changed then 4 else 2
+  def request(c: Command) = c == Initial or c == Fresh or c == Changed
+  def seen(s: Slot, c: Command) =((c == Initial or c == Changed) and s.initial) or(c == Fresh and s.fresh)
+  def next(s: Slot, c: Command) = revision(c) == revision(s.checkpoint) + 1
+  def empty() = Slot {
+    checkpoint: Empty, initial: false, fresh: false
+  }
+
+  state {
+    slots: Map<Address, Slot>, target: Address, offered: Command, faulted: Bool, reply: Reply
+  }
+
+  init {
+    forall a: Address {
+      slots[a] = empty()
+    }
+
+    target = Primary offered = Empty faulted = false reply = Idle
+  }
+
+  @requirement("REQ-CLUSTER-001", "Compare receipts before revisions at the selected complete address")
+  action commit(a: Address, c: Command, fault: Bool) {
+    requires c != Empty
+    requires not fault or request(c)
+    let oldSlot = slots[a]
+    let duplicate = seen(oldSlot, c)
+    let admissible = next(oldSlot, c)
+    let apply = not duplicate and admissible and not fault
+    if apply {
+      slots[a] = Slot {
+        checkpoint: c, initial: oldSlot.initial or c == Initial or c == Changed,
+        fresh: oldSlot.fresh or c == Fresh
+      }
+    }
+
+    target = a offered = c faulted = fault
+    reply = if duplicate then Duplicate else if not admissible then Conflict else if fault then PersistenceFailure else Committed
+  }
+
+  @requirement("INV-CLUSTER-002", "Only the selected address can change; failed commits preserve both checkpoint and receipts")
+  trans IsolationAndRollback {
+    forall a: Address {
+      if reply == Committed and a == target then slots[a].checkpoint == offered else slots[a] == old(slots[a])
+    }
+  }
+
+  @requirement("INV-CLUSTER-003", "Timer-origin commits do not invent receipts and committed receipts are monotone")
+  trans PersistentReceipts {
+    forall a: Address {
+      (old(slots[a].initial) => slots[a].initial) and(old(slots[a].fresh) => slots[a].fresh) and
+      (offered == Timer => slots[a].initial == old(slots[a].initial) and slots[a].fresh == old(slots[a].fresh))
+    }
+  }
+
+  @requirement("INV-CLUSTER-004", "A retained receipt wins over changed payload and revision")
+  trans HistoricalReceiptPrecedence {
+    forall a: Address {
+      reply != Idle and a == target =>(reply == Duplicate) == seen(old(slots[a]), offered)
+    }
+  }
+
+  @requirement("REQ-CLUSTER-005", "The same Snowflake commits independently at two distinct addresses")
+  reachable AddressDifference {
+    target == Neighbor and offered == Initial and reply == Committed and slots[Primary].initial and slots[Neighbor].initial
+  }
+
+  @requirement("REQ-CLUSTER-006", "Changed replay wins once a later timer updates the snapshot")
+  reachable ChangedReplayAfterTimer {
+    offered == Changed and reply == Duplicate and faulted and slots[target].checkpoint == Timer
+  }
+
+  @requirement("REQ-CLUSTER-007", "Receipt insert fail rolls back a staged first checkpoint")
+  reachable FirstReceiptAbort {
+    target == Primary and offered == Initial and reply == PersistenceFailure and slots[Primary].checkpoint == Empty
+  }
+
+  @requirement("REQ-CLUSTER-008", "Receipt insert fail preserves an earlier checkpoint and receipt")
+  reachable LaterReceiptAbort {
+    target == Primary and offered == Fresh and reply == PersistenceFailure and slots[Primary].checkpoint == Initial
+  }
+
+  @requirement("REQ-CLUSTER-010", "Successful request advancement retains both historical receipts")
+  reachable FreshRetainsHistory {
+    offered == Fresh and reply == Committed and slots[target].initial and slots[target].fresh
+  }
+
+  @requirement("REQ-CLUSTER-009", "A skipped revision with no existing receipt conflicts")
+  reachable InitialGap {
+    offered == Fresh and reply == Conflict and slots[target].checkpoint == Empty
+  }
+}

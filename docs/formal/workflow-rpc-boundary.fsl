@@ -1,0 +1,100 @@
+fsl 5
+
+// One invocation with a child-to-parent service binding. Occurrence IDs record
+// provenance symbolically; the native observer checks concrete IDs.
+spec WorkflowRpcBoundary {
+  enum Stage {
+    Ready, Child, Returned
+  }
+
+  enum Call {
+    Success, Storage, NotFound, Defect
+  }
+
+  enum Outcome {
+    Pending, Value, StorageError, Missing, Internal
+  }
+
+  enum Occurrence {
+    NoId, ChildId, ParentId
+  }
+
+  state {
+    stage: Stage, call: Call, outcome: Outcome,
+    childLog: Occurrence, parentLog: Occurrence, prior: Occurrence, wireId: Occurrence,
+    originPrivate: Bool, parentPrivate: Bool, wirePrivate: Bool,
+    originExternal: Bool, parentRemote: Bool, jsonText: Bool
+  }
+
+  init {
+    stage = Ready call = Success outcome = Pending
+    childLog = NoId parentLog = NoId prior = NoId wireId = NoId
+    originPrivate = false parentPrivate = false wirePrivate = false
+    originExternal = false parentRemote = false jsonText = false
+  }
+
+  @requirement("REQ-RPC-001", "The origin classifies the result and retains the original diagnostic")
+  action invoke(c: Call) {
+    requires stage == Ready
+    stage = Child call = c
+    outcome = if c == Success then Value else if c == Storage then StorageError else if c == NotFound then Missing else Internal
+    childLog = if c == Success then NoId else ChildId
+    originPrivate = c != Success
+    originExternal = c == Storage
+  }
+
+  @requirement("REQ-RPC-002", "The parent returns JSON text and creates a new occurrence for a remote failure")
+  action send() {
+    requires stage == Child
+    stage = Returned jsonText = true
+    parentLog = if call == Success then NoId else ParentId
+    prior = childLog
+    wireId = if call == Success then NoId else ParentId
+    parentRemote = call != Success
+  }
+
+  @requirement("REQ-RPC-003", "A completed observation is stable")
+  action observe() {
+    requires stage == Returned
+  }
+
+  @requirement("INV-RPC-004", "Neither the intermediate hop nor the wire contains the original diagnostics")
+  invariant OriginOnly {
+    not parentPrivate and not wirePrivate and(childLog != NoId => originPrivate)
+  }
+
+  @requirement("INV-RPC-005", "The parent logs correlation to the distinct child occurrence; the wire refers only to the parent")
+  invariant DistinctAndLinked {
+    stage == Returned and call != Success => childLog == ChildId and prior == ChildId and parentLog == ParentId and wireId == ParentId and parentRemote
+  }
+
+  @requirement("INV-RPC-006", "A successful value produces no failure logs or occurrence ID")
+  invariant NoFailureLogOnSuccess {
+    stage == Returned and call == Success => childLog == NoId and prior == NoId and parentLog == NoId and wireId == NoId and not parentRemote
+  }
+
+  @requirement("INV-RPC-007", "The remote hop preserves the public category and always returns text")
+  invariant PublicCategory {
+    stage == Returned => jsonText and(if call == Success then outcome == Value else if call == Storage then outcome == StorageError else if call == NotFound then outcome == Missing else outcome == Internal)
+  }
+
+  @requirement("REQ-RPC-008", "Successful native reply")
+  reachable SuccessWire {
+    stage == Returned and call == Success
+  }
+
+  @requirement("REQ-RPC-009", "Storage failure through two hops")
+  reachable StorageWire {
+    stage == Returned and call == Storage
+  }
+
+  @requirement("REQ-RPC-010", "Missing resource through two hops")
+  reachable MissingWire {
+    stage == Returned and call == NotFound
+  }
+
+  @requirement("REQ-RPC-011", "Defect through two hops")
+  reachable DefectWire {
+    stage == Returned and call == Defect
+  }
+}

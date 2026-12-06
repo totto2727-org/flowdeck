@@ -1,0 +1,156 @@
+fsl 5
+
+// Managed workflow executor lifecycle, commit/ACK ordering, post-ACK hook isolation,
+// and command-scoped resource teardown (C09).
+spec ManagedRuntimeTeardown {
+  enum RunState {
+    RunPending, RunRunning, RunWaiting, RunCompleted
+  }
+
+  enum FaultMode {
+    NoFault, FailIntentCommit, FailBoundaryCommit, FailHook
+  }
+
+  enum CmdOutcome {
+    CmdNone, CmdOk, CmdExternalError, CmdInvalidOp
+  }
+
+  state {
+    durable: RunState, commits: 0..4,
+    externalA: 0..1, externalB: 0..1,
+    activeResources: 0..1, releasedCount: 0..3,
+    hookFailed: Bool, noopStartOnWaiting: Bool, outcome: CmdOutcome
+  }
+
+  init {
+    durable = RunPending commits = 0
+    externalA = 0 externalB = 0
+    activeResources = 0 releasedCount = 0
+    hookFailed = false noopStartOnWaiting = false outcome = CmdNone
+  }
+
+  @requirement("REQ-MRUN-001", "start on pending commits intent before external A, releases resources on failure, and tolerates post-ACK hook failure")
+  action startRun(fault: FaultMode) {
+    requires durable == RunCompleted or durable == RunWaiting or releasedCount < 3
+    if durable == RunCompleted {
+      outcome = CmdInvalidOp
+    }
+
+    else {
+      if durable == RunPending {
+        if fault == FailIntentCommit {
+          outcome = CmdExternalError
+          activeResources = 0
+        }
+
+        else {
+          if fault == FailBoundaryCommit {
+            durable = RunRunning
+            commits = commits + 1
+            externalA = 1
+            activeResources = 0
+            releasedCount = releasedCount + 1
+            outcome = CmdExternalError
+          }
+
+          else {
+            durable = RunWaiting
+            commits = commits + 2
+            externalA = 1
+            activeResources = 0
+            releasedCount = releasedCount + 1
+            hookFailed = fault == FailHook
+            outcome = CmdOk
+          }
+        }
+      }
+
+      else {
+        if durable == RunRunning {
+          durable = RunWaiting
+          commits = commits + 1
+          activeResources = 0
+          releasedCount = releasedCount + 1
+          hookFailed = fault == FailHook
+          outcome = CmdOk
+        }
+
+        else {
+          activeResources = 0
+          noopStartOnWaiting = true
+          outcome = CmdOk
+        }
+      }
+    }
+  }
+
+  @requirement("REQ-MRUN-002", "resume on waiting commits resumed running and completed states, executes external B once, and tolerates post-ACK hook failure")
+  action resumeRun(fault: FaultMode) {
+    requires fault != FailIntentCommit and fault != FailBoundaryCommit and(durable == RunCompleted or releasedCount < 3)
+    if durable == RunCompleted {
+      outcome = CmdInvalidOp
+    }
+
+    else {
+      if durable == RunWaiting {
+        durable = RunCompleted
+        commits = commits + 2
+        externalB = 1
+        activeResources = 0
+        releasedCount = releasedCount + 1
+        hookFailed = fault == FailHook
+        outcome = CmdOk
+      }
+
+      else {
+        outcome = CmdInvalidOp
+      }
+    }
+  }
+
+  @requirement("INV-MRUN-003", "No command-scoped resource leaks after any command completes or fails")
+  invariant NoResourceLeak {
+    activeResources == 0
+  }
+
+  @requirement("INV-MRUN-004", "External effects A and B never execute before their intent commit and never duplicate across restore")
+  invariant EffectsBoundedAndOrdered {
+    (externalA == 1 => commits >= 1 and durable != RunPending) and
+    (externalB == 1 => commits >= 3 and durable == RunCompleted)
+  }
+
+  @requirement("INV-MRUN-005", "Post-ACK LifecycleHook failure never undoes a committed state or fails the command")
+  invariant HookFailureDoesNotRollback {
+    hookFailed => outcome != CmdExternalError and durable != RunPending
+  }
+
+  @requirement("INV-MRUN-006", "Terminal completed runs cannot mutate commits or external effects")
+  trans TerminalIsImmutable {
+    old(durable) == RunCompleted => durable == RunCompleted and commits == old(commits) and externalA == old(externalA) and externalB == old(externalB)
+  }
+
+  @requirement("REQ-MRUN-007", "Intent commit failure leaves pending state, zero commits, and zero external calls")
+  reachable IntentFailureNoSideEffects {
+    durable == RunPending and commits == 0 and externalA == 0 and outcome == CmdExternalError
+  }
+
+  @requirement("REQ-MRUN-008", "Boundary commit failure preserves committed intent and fresh start restores to waiting without duplicating A")
+  reachable BoundaryFailureThenRestore {
+    durable == RunWaiting and commits == 2 and externalA == 1 and releasedCount == 2 and outcome == CmdOk
+  }
+
+  @requirement("REQ-MRUN-009", "Post-ACK hook failure during start still commits waiting and succeeds")
+  reachable HookFailureStillCommits {
+    durable == RunWaiting and hookFailed and outcome == CmdOk
+  }
+
+  @requirement("REQ-MRUN-010", "Start on waiting does not send Resume or advance durable state")
+  reachable StartOnWaitingIsNoop {
+    durable == RunWaiting and commits == 2 and externalB == 0 and noopStartOnWaiting and outcome == CmdOk
+  }
+
+  @requirement("REQ-MRUN-011", "Start then resume reaches completed and rejects subsequent execution as InvalidOperation")
+  reachable CompleteThenRejectTerminal {
+    durable == RunCompleted and commits == 4 and externalA == 1 and externalB == 1 and outcome == CmdInvalidOp
+  }
+}

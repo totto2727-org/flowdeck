@@ -1,0 +1,100 @@
+fsl 5
+
+// One DO-only Worker-shell workspace and Pi SDK activation boundary.
+// Covers local SQLite persistence across Scope disposal, 404 fetch, local shell
+// execution, unsupported command rejection, and zero egress/container/store side effects.
+spec WorkerShellRuntime {
+  enum FileState {
+    Absent, Persisted
+  }
+
+  enum Op {
+    Idle, InitSdk, WriteFile, ReadFile, ExecSupported, ExecUnsupported
+  }
+
+  enum Outcome {
+    None, SdkReady404, Written, ReadPersisted, ReadMissing, ExecOk, ExecNotFound127
+  }
+
+  state {
+    file: FileState, op: Op, outcome: Outcome, scopeClosed: Bool,
+    sdkInitCount: 0..2, jobs: 0..1, outboundCalled: Bool,
+    containerProvisioned: Bool, storeTouched: Bool
+  }
+
+  init {
+    file = Absent op = Idle outcome = None scopeClosed = true
+    sdkInitCount = 0 jobs = 0 outboundCalled = false
+    containerProvisioned = false storeTouched = false
+  }
+
+  @requirement("REQ-SHELL-001", "Initialize DO-only PiHarness without Container, egress, or Store access and return 404 on fetch")
+  action initSdk() {
+    requires sdkInitCount < 2
+    op = InitSdk outcome = SdkReady404 scopeClosed = true
+    sdkInitCount = sdkInitCount + 1 jobs = 0
+  }
+
+  @requirement("REQ-SHELL-002", "Write a file to DO SQLite workspace and retain it after Scope disposal")
+  action writeFile() {
+    requires file == Absent
+    file = Persisted op = WriteFile outcome = Written scopeClosed = true
+  }
+
+  @requirement("REQ-SHELL-003", "Read durable workspace files in a fresh Scope after prior client disposal")
+  action readFile() {
+    op = ReadFile
+    outcome = if file == Persisted then ReadPersisted else ReadMissing
+    scopeClosed = true
+  }
+
+  @requirement("REQ-SHELL-004", "Run a supported DO-local shell command against persisted SQLite files with zero egress")
+  action execSupported() {
+    requires file == Persisted
+    op = ExecSupported outcome = ExecOk scopeClosed = true
+  }
+
+  @requirement("REQ-SHELL-005", "Reject an unsupported host command such as node with exit code 127 without mutating files")
+  action execUnsupported() {
+    op = ExecUnsupported outcome = ExecNotFound127 scopeClosed = true
+  }
+
+  @requirement("INV-SHELL-006", "Worker-shell never provisions a Container, performs outbound network egress, or touches workflow Store")
+  invariant IsolatedDoOnlyBackend {
+    not outboundCalled and not containerProvisioned and not storeTouched and jobs == 0
+  }
+
+  @requirement("INV-SHELL-007", "Persisted files survive Scope disposal and cannot disappear on subsequent reads or shell runs")
+  trans DurableFileSurvivesScope {
+    old(file) == Persisted => file == Persisted
+  }
+
+  @requirement("INV-SHELL-008", "Observed operation outcomes match durable file presence and DO-shell capabilities")
+  invariant OutcomeSoundness {
+    (op == InitSdk => outcome == SdkReady404) and
+    (op == WriteFile => outcome == Written and file == Persisted) and
+    (op == ReadFile =>(file == Persisted ==(outcome == ReadPersisted))) and
+    (op == ExecSupported => outcome == ExecOk and file == Persisted) and
+    (op == ExecUnsupported => outcome == ExecNotFound127)
+  }
+
+  @requirement("REQ-SHELL-009", "SDK initialization is repeatable across fresh Scopes and returns 404 with zero jobs")
+  reachable RepeatedSdkInit {
+    sdkInitCount == 2 and op == InitSdk and outcome == SdkReady404
+  }
+
+  @requirement("REQ-SHELL-010", "Written file is readable in a subsequent Scope")
+  reachable WriteThenRead {
+    file == Persisted and op == ReadFile and outcome == ReadPersisted
+  }
+
+  @requirement("REQ-SHELL-011", "Supported shell command reads the persisted file across Scopes")
+  reachable WriteThenExecSupported {
+    file == Persisted and op == ExecSupported and outcome == ExecOk
+  }
+
+  @requirement("REQ-SHELL-012", "Unsupported host command fails with 127 without corrupting persisted files")
+  reachable UnsupportedCommandAfterPersist {
+    file == Persisted and op == ExecUnsupported and outcome == ExecNotFound127
+  }
+}

@@ -1,0 +1,134 @@
+fsl 5
+
+// One typed prompt-to-text invocation. Inference itself belongs to a provider.
+spec WorkersAiTextPort {
+  enum Stage {
+    Ready, Pending, Finished
+  }
+
+  enum Requested {
+    Default, ExplicitLarge, ExplicitSmall
+  }
+
+  enum Model {
+    Unselected, Large, Small
+  }
+
+  enum Output {
+    Plain, Wrapped, Empty, Receipt, Tools, NonText, Failure, Held
+  }
+
+  enum Result {
+    Idle, Awaiting, Text, EmptyText, SchemaFailure, NativeFailure, Interrupted
+  }
+
+  enum Runtime {
+    Unbound, Captured, Ambient
+  }
+
+  state {
+    stage: Stage, requested: Requested, model: Model, output: Output, result: Result,
+    foreignCaller: Bool, provider: Runtime, stream: Bool, late: Bool
+  }
+
+  init {
+    stage = Ready requested = Default model = Unselected output = Held result = Idle
+    foreignCaller = false provider = Unbound stream = false late = false
+  }
+
+  @requirement("REQ-AITEXT-001", "Dispatch the typed prompt only to the captured provider and force nonstreaming")
+  action start(r: Requested, o: Output, foreign: Bool) {
+    requires stage == Ready
+    stage = Pending requested = r model = if r == ExplicitSmall then Small else Large
+    output = o result = Awaiting foreignCaller = foreign provider = Captured stream = false
+  }
+
+  @requirement("REQ-AITEXT-002", "Distinguish text, unsupported native output, and provider rejection")
+  action settle() {
+    requires stage == Pending and output != Held
+    stage = Finished
+    result = if output == Plain or output == Wrapped then Text else if output == Empty then EmptyText else if output == Failure then NativeFailure else SchemaFailure
+  }
+
+  @requirement("REQ-AITEXT-003", "Interrupting a held request is not a successful return or a synthetic native error")
+  action interrupt() {
+    requires stage == Pending and output == Held
+    stage = Finished result = Interrupted
+  }
+
+  @requirement("REQ-AITEXT-004", "Provider settlement after caller interruption does not change the caller result")
+  action lateCompletion() {
+    requires result == Interrupted
+    late = true
+  }
+
+  @requirement("REQ-AITEXT-005", "A finished invocation has a stable result")
+  action observe() {
+    requires stage == Finished
+  }
+
+  @requirement("INV-AITEXT-006", "The invoking runtime cannot override the captured provider or initiate streaming")
+  invariant BindingAndMode {
+    stage != Ready => provider == Captured and not stream and(if requested == ExplicitSmall then model == Small else model == Large)
+  }
+
+  @requirement("INV-AITEXT-007", "Only a late-held call can report an interrupted terminal result")
+  invariant InterruptNotText {
+    (result == Interrupted => stage == Finished and output == Held) and(late => result == Interrupted)
+  }
+
+  @requirement("INV-AITEXT-008", "Terminal results match provider outcomes without coercing unsupported payloads")
+  invariant ResultSoundness {
+    stage == Finished =>
+    (result == Text ==(output == Plain or output == Wrapped)) and
+    (result == EmptyText ==(output == Empty)) and
+    (result == NativeFailure ==(output == Failure)) and
+    (result == Interrupted ==(output == Held)) and
+    (result == SchemaFailure ==(output == Receipt or output == Tools or output == NonText))
+  }
+
+  @requirement("INV-AITEXT-009", "A finished invocation keeps a stable result even after late provider settlement")
+  trans StableFinishedResult {
+    old(stage) == Finished => stage == Finished and result == old(result)
+  }
+
+  @requirement("REQ-AITEXT-010", "Default model returns a plain string")
+  reachable DefaultPlain {
+    requested == Default and output == Plain and result == Text
+  }
+
+  @requirement("REQ-AITEXT-011", "Small model returns wrapped text even under a different caller binding")
+  reachable CapturedSmall {
+    requested == ExplicitSmall and foreignCaller and output == Wrapped and result == Text
+  }
+
+  @requirement("REQ-AITEXT-012", "Explicit large model and empty text are valid")
+  reachable EmptyTextIsText {
+    requested == ExplicitLarge and output == Empty and result == EmptyText
+  }
+
+  @requirement("REQ-AITEXT-013", "An async request receipt does not stand for completed text")
+  reachable RejectReceipt {
+    output == Receipt and result == SchemaFailure
+  }
+
+  @requirement("REQ-AITEXT-014", "Tool-only output is not silently coerced to text")
+  reachable RejectTools {
+    output == Tools and result == SchemaFailure
+  }
+
+  @requirement("REQ-AITEXT-015", "Do not coerce numeric response members")
+  reachable RejectNonText {
+    output == NonText and result == SchemaFailure
+  }
+
+  @requirement("REQ-AITEXT-016", "A rejected native call preserves its cause")
+  reachable BindingRejected {
+    output == Failure and result == NativeFailure
+  }
+
+  @requirement("REQ-AITEXT-017", "A late provider reply does not overwrite caller interruption")
+  reachable LateAfterInterrupt {
+    late and result == Interrupted
+  }
+}

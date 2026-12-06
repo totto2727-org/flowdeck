@@ -1,0 +1,69 @@
+fsl 5
+
+// One request at a time. Access is trusted platform data, never a request header.
+// Forwarded calls end at the private binding. Their replies are specified by PublicRunLifecycle.
+spec FrontendAdmission {
+  enum Admission {
+    Unconfigured, Anonymous, WrongAudience, Admitted
+  }
+
+  enum Input {
+    Overview, Selected, InvalidSelection, IndexHtml, Asset, ValidStart, ValidResume, OriginMissing, OriginWrong, CrossSite, BadMedia, TooManyBytes, DuplicateVersion, BadResumeId
+  }
+
+  enum Port {
+    NoPort, OverviewReads, DetailReads, AssetFetch, StartCommand, ResumeCommand
+  }
+
+  type Code = 0..503
+
+  def portFor(i: Input) = if i == Overview then OverviewReads else if i == Selected then DetailReads else if i == Asset then AssetFetch else if i == ValidStart then StartCommand else if i == ValidResume then ResumeCommand else NoPort
+  def localCode(i: Input) = if i == IndexHtml then 404 else if i == OriginMissing or i == OriginWrong or i == CrossSite then 403 else if i == TooManyBytes then 413 else if i == BadMedia then 415 else 400
+  state {
+    who: Admission, input: Input, port: Port, status: Code
+  }
+
+  init {
+    who = Admitted input = Overview port = NoPort status = 0
+  }
+
+  // SRC: frontend/assembly.ts, access-auth.ts, feature/effect-ui/{application,browser-forms,routes}.ts.
+  // Status 0 denotes no local response yet (or initial state); forwarding does not promise success.
+  @requirement("MODEL-EDGE-001", "Check audience before route or binding selection")
+  action request(a: Admission, i: Input) {
+    who = a
+    input = i
+    port = if a == Admitted then portFor(i) else NoPort
+    status = if a == Unconfigured then 503 else if a == Anonymous then 401 else if a == WrongAudience then 403 else if portFor(i) == NoPort then localCode(i) else 0
+  }
+
+  @requirement("MODEL-EDGE-002", "Denied admission never calls assets or Control")
+  invariant DeniedBeforeBinding {
+    who != Admitted => port == NoPort and status != 0
+  }
+
+  @requirement("MODEL-EDGE-003", "Only admitted valid mutations call the private command port")
+  invariant CommandAdmission {
+    (port == StartCommand or port == ResumeCommand) => who == Admitted and(input == ValidStart or input == ValidResume) and status == 0
+  }
+
+  @requirement("MODEL-EDGE-004", "Reject origin before form parsing")
+  invariant OriginDenied {
+    who == Admitted and(input == OriginMissing or input == OriginWrong or input == CrossSite) => status == 403 and port == NoPort
+  }
+
+  @requirement("MODEL-EDGE-005", "Missing platform admission defeats a valid start")
+  reachable AnonymousStart {
+    input == ValidStart and who == Anonymous and status == 401
+  }
+
+  @requirement("MODEL-EDGE-006", "Valid explicit resume crosses the private binding")
+  reachable AuthorizedResume {
+    port == ResumeCommand
+  }
+
+  @requirement("MODEL-EDGE-007", "Do not expose the raw dashboard template")
+  reachable TemplateDenied {
+    input == IndexHtml and who == Admitted and status == 404
+  }
+}

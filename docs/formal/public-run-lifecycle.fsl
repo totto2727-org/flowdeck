@@ -1,0 +1,204 @@
+fsl 5
+
+// One caller with at most one in-flight mutation and one allocated run. Another reader may
+// inspect any committed checkpoint, including after a binding loss. No fairness or auto-resume.
+spec PublicRunLifecycle {
+  enum Pin {
+    NoPin, DemoV1, DemoV2, Development
+  }
+
+  enum Phase {
+    Absent, Pending, Prepare, Approval, Publish, Released, ImplementIntent, ImplementWait, ImplementAccepted, VerifyIntent, VerifyWait, Completing, Verified, Failed
+  }
+
+  enum Call {
+    Idle, Creating, Resuming
+  }
+
+  enum ReadOp {
+    Catalog, ListRuns, Detail
+  }
+
+  enum Reply {
+    NoneYet, PollUnchanged, CatalogBody, EmptyList, RunList, DetailBody, CreatedBody, MissingRun, TerminalConflict, ServiceLost, StorageError, InvalidRequest, Forbidden, UnknownWorkflow
+  }
+
+  enum Signal {
+    Allocate, Prepared, Approve, Published, SubmitAccepted, ReceiptSucceeded, TurnFailed, SessionCompleted
+  }
+
+  enum Fault {
+    BindingLoss, StorageFault
+  }
+
+  enum BadInput {
+    BrowserOriginPost, MalformedRunId, InvalidCreateInput, UnregisteredWorkflow
+  }
+
+  type Revision = 0..7
+  type Sequence = 0..10
+  def demo(p: Pin) = p == DemoV1 or p == DemoV2
+  def terminal(s: Phase) = s == Released or s == Verified or s == Failed
+  def waiting(s: Phase) = s == Approval or s == ImplementWait or s == VerifyWait
+  def boundary(s: Phase) = terminal(s) or waiting(s)
+  def enabled(s: Phase, e: Signal) =
+    (s == Pending and e == Allocate) or(s == Prepare and e == Prepared) or(s == Approval and e == Approve) or(s == Publish and e == Published) or
+    ((s == ImplementIntent or s == VerifyIntent) and(e == SubmitAccepted or e == TurnFailed)) or
+    ((s == ImplementWait or s == VerifyWait) and(e == ReceiptSucceeded or e == TurnFailed)) or
+    (s == ImplementAccepted and e == Allocate) or(s == Completing and(e == SessionCompleted or e == TurnFailed))
+  def next(p: Pin, s: Phase, e: Signal) =
+    if e == TurnFailed then Failed else if s == Pending then(if demo(p) then Prepare else ImplementIntent)
+    else if s == Prepare then Approval else if s == Approval then Publish else if s == Publish then Released
+    else if s == ImplementIntent then ImplementWait else if s == ImplementWait then ImplementAccepted
+    else if s == ImplementAccepted then VerifyIntent else if s == VerifyIntent then VerifyWait
+    else if s == VerifyWait then Completing else Verified
+  // The wait-to-different-state commit prepends run.resumed. An unchanged poll has no commit.
+  def batchSize(s: Phase, t: Phase) =
+    if t == Failed then(if waiting(s) then 3 else 2) else if t == Approval or t == Publish then 3
+    else if t == Prepare or t == Released or t == ImplementIntent or t == ImplementAccepted or t == Verified then 2 else 1
+  state {
+    pin: Pin, phase: Phase, call: Call, ready: Bool, revision: Revision, sequence: Sequence, reply: Reply, readRevision: Revision
+  }
+
+  init {
+    pin = NoPin phase = Absent call = Idle ready = false revision = 0 sequence = 0 reply = NoneYet readRevision = 0
+  }
+
+  // SRC: bridge/workflow/core/feature/workflow.ts, d1-store-create.ts. Validation has already succeeded.
+  @requirement("MODEL-RUN-001", "Persist pending revision zero before dispatch for the pinned version")
+  action create(p: Pin) {
+    requires phase == Absent and call == Idle and p != NoPin
+    pin = p phase = Pending call = Creating ready = false reply = NoneYet
+  }
+
+  // The store rejects the initial batch before a run exists. No dispatch or compensating delete.
+  @requirement("MODEL-RUN-022", "A failed initial save leaves an empty slot and does not dispatch")
+  action initialSaveFailed() {
+    requires phase == Absent and call == Idle
+    reply = StorageError
+    ensures pin == NoPin and phase == Absent and revision == 0 and sequence == 0 and call == Idle
+  }
+
+  @requirement("MODEL-RUN-002", "Read and dispatch a stored nonterminal run on explicit resume")
+  action resume() {
+    requires call == Idle
+    reply = if phase == Absent then MissingRun else if terminal(phase) then TerminalConflict else NoneYet
+    call = if phase == Absent or terminal(phase) then Idle else Resuming
+    ready = false
+  }
+
+  // SRC: demo/feature/{version-1,version-2,node}.ts and development/feature/{development-machine,development}.ts.
+  // Each transition below is one successful durable checkpoint, not one HTTP call or one external request.
+  @requirement("MODEL-RUN-003", "Commit ordered workflow-owned stages, revisions and event batches")
+  action checkpoint(e: Signal) {
+    requires call != Idle and not ready and enabled(phase, e)
+    let t = next(pin, phase, e)
+    sequence = sequence + batchSize(phase, t)
+    revision = revision + 1
+    phase = t ready = boundary(t) reply = NoneYet
+  }
+
+  // SRC: PiNodeEffects.poll and managed-persistence's unchanged checkpoint comparison.
+  @requirement("MODEL-RUN-004", "Polling a running receipt returns the same checkpoint without submission")
+  action receiptRunning() {
+    requires call == Resuming and not ready and(phase == ImplementWait or phase == VerifyWait)
+    ready = true reply = PollUnchanged
+    ensures revision == old(revision) and sequence == old(sequence)
+  }
+
+  @requirement("MODEL-RUN-005", "A reply names a committed boundary, not speculative machine state")
+  action respond() {
+    requires call != Idle and ready
+    reply = if call == Creating then CreatedBody else DetailBody
+    readRevision = revision call = Idle ready = false
+  }
+
+  // A stopped invocation is modeled. Do not infer that every transport loss stops an active worker.
+  @requirement("MODEL-RUN-006", "Failure to observe or complete a command does not erase its committed prefix")
+  action interrupt(f: Fault) {
+    requires call != Idle
+    reply = if f == BindingLoss then ServiceLost else StorageError
+    call = Idle ready = false
+    ensures phase == old(phase) and revision == old(revision) and sequence == old(sequence)
+  }
+
+  // SRC: private Control router; browser-originated POST is rejected before decoding its body.
+  @requirement("MODEL-RUN-007", "Reject invalid inputs without persistence or workflow execution")
+  action reject(b: BadInput) {
+    requires call == Idle
+    reply = if b == BrowserOriginPost then Forbidden else if b == UnregisteredWorkflow then UnknownWorkflow else InvalidRequest
+    ensures phase == old(phase) and pin == old(pin) and revision == old(revision) and sequence == old(sequence)
+  }
+
+  @requirement("MODEL-RUN-008", "Read the catalog, current run list, or revision-bounded detail without advancing it")
+  action read(r: ReadOp) {
+    reply = if r == Catalog then CatalogBody else if r == ListRuns then(if phase == Absent then EmptyList else RunList) else if phase == Absent then MissingRun else DetailBody
+    readRevision = revision
+    ensures phase == old(phase) and call == old(call) and ready == old(ready) and sequence == old(sequence)
+  }
+
+  @requirement("MODEL-RUN-009", "Never reroute an existing run to a different implementation")
+  trans ImmutableVersion {
+    old(pin) != NoPin => pin == old(pin)
+  }
+
+  @requirement("MODEL-RUN-010", "Canonical state cannot advance by reading, polling unchanged or terminal replay")
+  trans FrozenTerminal {
+    terminal(old(phase)) => phase == old(phase) and revision == old(revision) and sequence == old(sequence)
+  }
+
+  @requirement("MODEL-RUN-011", "Only acknowledged durable checkpoints can make a command reply ready")
+  invariant ReadyAtBoundary {
+    ready => call != Idle and boundary(phase) and revision > 0
+  }
+
+  @requirement("MODEL-RUN-012", "A version-specific demo walks all four committed checkpoints")
+  invariant DemoRevisions {
+    (phase == Prepare => revision == 1 and sequence == 2) and(phase == Approval => revision == 2 and sequence == 5) and(phase == Publish => revision == 3 and sequence == 8) and(phase == Released => demo(pin) and revision == 4 and sequence == 10)
+  }
+
+  @requirement("MODEL-RUN-013", "Verification retains its implementation prefix and exact event sequence")
+  invariant DevelopmentRevisions {
+    (phase == ImplementWait => revision == 2 and sequence == 3) and(phase == VerifyWait => revision == 5 and sequence == 7) and(phase == Verified => pin == Development and revision == 7 and sequence == 10)
+  }
+
+  @requirement("MODEL-RUN-014", "A completed reply observes the committed revision")
+  invariant ConsistentReply {
+    (reply == DetailBody or reply == CreatedBody or reply == RunList) => phase != Absent and readRevision == revision
+  }
+
+  @requirement("MODEL-RUN-015", "Only an explicit resume leaves a waiting checkpoint")
+  trans NoAutomaticResume {
+    waiting(old(phase)) and phase != old(phase) => old(call) == Resuming and not old(ready)
+  }
+
+  @requirement("MODEL-RUN-016", "A lost start can leave a pending run for inspection")
+  reachable PendingAfterLoss {
+    phase == Pending and reply == ServiceLost
+  }
+
+  @requirement("MODEL-RUN-017", "Read the partial publish checkpoint before the command replies")
+  reachable ReadDuringPublish {
+    phase == Publish and reply == DetailBody and call == Resuming
+  }
+
+  @requirement("MODEL-RUN-018", "An explicit resume cannot execute a terminal version-two run again")
+  reachable TerminalV2 {
+    pin == DemoV2 and phase == Released and reply == TerminalConflict
+  }
+
+  @requirement("MODEL-RUN-019", "A still-running turn acknowledges without a new durable event")
+  reachable UnchangedPoll {
+    phase == ImplementWait and call == Resuming and ready and reply == PollUnchanged
+  }
+
+  @requirement("MODEL-RUN-020", "A failed waiting verification is a durable terminal result")
+  reachable FailedVerification {
+    phase == Failed and revision == 6 and sequence == 10 and reply == DetailBody
+  }
+
+  @requirement("MODEL-RUN-021", "Explicit verification completes the run")
+  reachable VerifiedDevelopment {
+    phase == Verified and call == Idle and reply == DetailBody
+  }
+}

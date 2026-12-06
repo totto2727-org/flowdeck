@@ -1,0 +1,89 @@
+fsl 5
+
+// One retained workspace. Each delivery supplies a current time class. The model
+// does not assert that the host delivers a job, or keeps the Container alive.
+spec WorkspaceLease {
+  enum State {
+    Absent, Malformed, Pending, Running, Waiting, Failed, Completed
+  }
+
+  enum Container {
+    Up, Down
+  }
+
+  enum Tick {
+    OnTime, Delayed, Repeated
+  }
+
+  enum Outcome {
+    NoCall, Invalid, NoReschedule, Renewed
+  }
+
+  enum Job {
+    Unscheduled, AfterCurrentTick
+  }
+
+  state {
+    durable: State, container: Container, delivery: Tick, outcome: Outcome,
+    renewal: Bool, nextJob: Job, started: Bool
+  }
+
+  init {
+    durable = Absent container = Down delivery = OnTime outcome = NoCall
+    renewal = false nextJob = Unscheduled started = false
+  }
+
+  @requirement("REQ-LEASE-001", "Observe the current stored ID, committed run status and native running state")
+  action arrange(s: State, c: Container) {
+    durable = s container = c outcome = NoCall renewal = false nextJob = Unscheduled started = false
+  }
+
+  def renews(s: State, c: Container) = c == Up and(s == Pending or s == Running or s == Waiting or s == Failed)
+
+  @requirement("NFR-LEASE-002", "Only an existing non-completed run with a running Container renews, from current delivery time")
+  action fire(t: Tick) {
+    let keep = renews(durable, container)
+    delivery = t outcome = if durable == Malformed then Invalid else if keep then Renewed else NoReschedule
+    renewal = keep nextJob = if keep then AfterCurrentTick else Unscheduled started = false
+  }
+
+  @requirement("INV-LEASE-003", "Lease evaluation never starts the Container or advances the run")
+  trans NoStartOrCommit {
+    outcome != NoCall => not started and container == old(container) and durable == old(durable)
+  }
+
+  @requirement("INV-LEASE-004", "No successful renewal is attributed to a missing ID, invalid ID, completed run or stopped Container")
+  invariant RenewalOnlyForLiveWorkspace {
+    outcome != NoCall => renewal == renews(durable, container) and(renewal => outcome == Renewed and nextJob == AfterCurrentTick) and(not renewal => nextJob == Unscheduled)
+  }
+
+  @requirement("NFR-LEASE-005", "Failure alone does not impose a maximum retention horizon")
+  reachable FailedRenews {
+    durable == Failed and delivery == Repeated and outcome == Renewed
+  }
+
+  @requirement("NFR-LEASE-006", "A late waiting-state delivery renews relative to the delivered tick")
+  reachable WaitingRenewsLate {
+    durable == Waiting and delivery == Delayed and outcome == Renewed
+  }
+
+  @requirement("REQ-LEASE-007", "A successful commit stops rescheduling even with a running Container")
+  reachable CompletedRemainsUp {
+    durable == Completed and container == Up and outcome == NoReschedule
+  }
+
+  @requirement("REQ-LEASE-008", "A stopped Container is not restarted by renewal")
+  reachable StoppedRemainsDown {
+    durable == Running and container == Down and outcome == NoReschedule
+  }
+
+  @requirement("REQ-LEASE-009", "Missing and invalid are distinct storage observations")
+  reachable InvalidState {
+    durable == Malformed and outcome == Invalid
+  }
+
+  @requirement("REQ-LEASE-010", "No saved active run ends renewal")
+  reachable NoActiveRun {
+    durable == Absent and outcome == NoReschedule
+  }
+}

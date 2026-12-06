@@ -1,0 +1,98 @@
+fsl 5
+
+// Cross-boundary Cloudflare whole-profile trace composing Access admission (C01),
+// catalog create with lost dispatch (C06/C08), D1 readback & graph projection (C07),
+// managed demo restore/approval resume (C09/C10), and terminal rejection.
+spec CloudflareCrossBoundary {
+  enum RunStage {
+    NoRun, StagePending, StageWaiting, StageCompleted
+  }
+
+  enum StepOutcome {
+    StepIdle, StepDenied401, StepLostDispatch502, StepObservedPending,
+    StepWaitingReached, StepCompletedReached, StepRejectedTerminal
+  }
+
+  state {
+    stage: RunStage, outcome: StepOutcome,
+    downstreamCalls: 0..5, persistedRun: Bool,
+    prepareTraversed: Bool, publishTraversed: Bool,
+    unauthorizedCount: 0..1
+  }
+
+  init {
+    stage = NoRun outcome = StepIdle
+    downstreamCalls = 0 persistedRun = false
+    prepareTraversed = false publishTraversed = false
+    unauthorizedCount = 0
+  }
+
+  @requirement("REQ-XCF-001", "Reject unauthorized admission with 401 and zero downstream Control or D1 calls")
+  action denyUnauthorized() {
+    requires stage == NoRun and unauthorizedCount == 0
+    unauthorizedCount = 1
+    outcome = StepDenied401
+  }
+
+  @requirement("REQ-XCF-002", "Persist a pending versioned run at revision 0 before dispatch so a lost dispatch leaves a visible pending run")
+  action createWithLostDispatch() {
+    requires stage == NoRun
+    stage = StagePending
+    persistedRun = true
+    downstreamCalls = downstreamCalls + 1
+    outcome = StepLostDispatch502
+  }
+
+  @requirement("REQ-XCF-003", "Observe the persisted pending run from D1 before recovery without advancing it")
+  action observePending() {
+    requires stage == StagePending and persistedRun and outcome != StepObservedPending
+    downstreamCalls = downstreamCalls + 1
+    outcome = StepObservedPending
+  }
+
+  @requirement("REQ-XCF-004", "Recover the pending run by stored version and graph through prepare to waiting approval")
+  action recoverToWaiting() {
+    requires stage == StagePending and persistedRun
+    stage = StageWaiting
+    prepareTraversed = true
+    downstreamCalls = downstreamCalls + 1
+    outcome = StepWaitingReached
+  }
+
+  @requirement("REQ-XCF-005", "Explicitly resume waiting approval through publish to completed with all edges traversed")
+  action resumeToCompleted() {
+    requires stage == StageWaiting and persistedRun
+    stage = StageCompleted
+    publishTraversed = true
+    downstreamCalls = downstreamCalls + 1
+    outcome = StepCompletedReached
+  }
+
+  @requirement("REQ-XCF-006", "Reject further resume on a completed run without mutating persisted state")
+  action rejectTerminalResume() {
+    requires stage == StageCompleted
+    outcome = StepRejectedTerminal
+  }
+
+  @requirement("INV-XCF-007", "Denied unauthorized requests never persist a run or call downstream services")
+  invariant DeniedMakesZeroDownstreamCalls {
+    outcome == StepDenied401 => not persistedRun and downstreamCalls == 0
+  }
+
+  @requirement("INV-XCF-008", "Edge traversal progresses monotonically with durable stage transitions")
+  invariant TraversalMatchesStage {
+    (stage == NoRun or stage == StagePending => not prepareTraversed and not publishTraversed) and
+    (stage == StageWaiting => prepareTraversed and not publishTraversed) and
+    (stage == StageCompleted => prepareTraversed and publishTraversed)
+  }
+
+  @requirement("INV-XCF-009", "Completed runs remain permanently completed")
+  trans CompletedIsTerminal {
+    old(stage) == StageCompleted => stage == StageCompleted and persistedRun and prepareTraversed and publishTraversed
+  }
+
+  @requirement("REQ-XCF-010", "End-to-end Cloudflare trace: deny 401 -> create with lost dispatch -> observe pending -> recover to waiting -> resume to completed -> reject terminal")
+  reachable FullCloudflareCrossBoundaryTrace {
+    unauthorizedCount == 1 and stage == StageCompleted and outcome == StepRejectedTerminal and prepareTraversed and publishTraversed
+  }
+}

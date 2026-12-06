@@ -1,0 +1,115 @@
+fsl 5
+
+// Value/identity codec admission (C04) and sequence-ordered graph projection (C07).
+// Models two connected nodes (Source -> Target), out-of-order event delivery,
+// repeated node attempts, edge traversal, and strict identity/version codec rejection.
+spec CodecsAndProjection {
+  enum NodeVisual {
+    VisIdle, VisRunning, VisSucceeded, VisFailed, VisWaiting
+  }
+
+  enum CodecCase {
+    CaseNone, CaseValidIds, CaseCrossKindPrefix, CaseBareUuid, CaseBadUserId, CaseBadSemVer
+  }
+
+  enum CodecOutcome {
+    CodecIdle, CodecAccepted, CodecRejected
+  }
+
+  state {
+    sourceVis: NodeVisual, targetVis: NodeVisual,
+    sourceEverSucceeded: Bool, targetEverStarted: Bool,
+    edgeTraversed: Bool, maxSeq: 0..4,
+    codecCase: CodecCase, codecOutcome: CodecOutcome
+  }
+
+  init {
+    sourceVis = VisIdle targetVis = VisIdle
+    sourceEverSucceeded = false targetEverStarted = false
+    edgeTraversed = false maxSeq = 0
+    codecCase = CaseNone codecOutcome = CodecIdle
+  }
+
+  @requirement("REQ-PROJ-001", "Check strict identity and SemVer codecs, rejecting bare UUIDs, cross-kind prefixes, and invalid tokens")
+  action checkCodec(c: CodecCase) {
+    requires c != CaseNone
+    codecCase = c
+    codecOutcome = if c == CaseValidIds then CodecAccepted else CodecRejected
+  }
+
+  @requirement("REQ-PROJ-002", "Project a sequence-ordered node event onto Source without depending on wall-clock time")
+  action projectSource(vis: NodeVisual) {
+    requires maxSeq < 4 and vis != VisIdle
+    let nextSource = sourceEverSucceeded or vis == VisSucceeded
+    maxSeq = maxSeq + 1
+    sourceVis = vis
+    sourceEverSucceeded = nextSource
+    edgeTraversed = nextSource and targetEverStarted
+  }
+
+  @requirement("REQ-PROJ-003", "Project a sequence-ordered node event onto Target and update edge traversal")
+  action projectTarget(vis: NodeVisual) {
+    requires maxSeq < 4 and vis != VisIdle
+    let nextTarget = targetEverStarted or vis == VisRunning
+    maxSeq = maxSeq + 1
+    targetVis = vis
+    targetEverStarted = nextTarget
+    edgeTraversed = sourceEverSucceeded and nextTarget
+  }
+
+  @requirement("REQ-PROJ-004", "Run-level events without nodeId do not alter node visual state or edge traversal")
+  action projectRunEvent() {
+    requires maxSeq < 4
+    maxSeq = maxSeq + 1
+  }
+
+  @requirement("INV-PROJ-005", "Edge traversal holds if and only if Source has ever succeeded and Target has ever started")
+  invariant EdgeTraversalSoundness {
+    edgeTraversed ==(sourceEverSucceeded and targetEverStarted)
+  }
+
+  @requirement("INV-PROJ-006", "Once an edge is traversed, later re-execution attempts on Source do not clear traversal")
+  trans TraversedEdgeMonotonic {
+    old(edgeTraversed) => edgeTraversed
+  }
+
+  @requirement("INV-PROJ-007", "Only valid prefixed IDs and SemVer strings pass codec admission")
+  invariant StrictCodecAdmission {
+    codecCase != CaseNone =>(codecOutcome == CodecAccepted ==(codecCase == CaseValidIds))
+  }
+
+  @requirement("REQ-PROJ-008", "Valid prefixed UUIDv4 IDs, user-defined IDs, and SemVer pass decoding")
+  reachable ValidCodecsPass {
+    codecCase == CaseValidIds and codecOutcome == CodecAccepted
+  }
+
+  @requirement("REQ-PROJ-009", "Cross-kind prefixed UUIDv4 (e.g. event_ as RunId) is rejected")
+  reachable RejectCrossKindPrefix {
+    codecCase == CaseCrossKindPrefix and codecOutcome == CodecRejected
+  }
+
+  @requirement("REQ-PROJ-010", "Bare UUIDv4 without kind prefix is rejected")
+  reachable RejectBareUuid {
+    codecCase == CaseBareUuid and codecOutcome == CodecRejected
+  }
+
+  @requirement("REQ-PROJ-011", "Path-traversal or illegal characters in user-defined ID are rejected")
+  reachable RejectBadUserId {
+    codecCase == CaseBadUserId and codecOutcome == CodecRejected
+  }
+
+  @requirement("REQ-PROJ-012", "Non-SemVer version string is rejected")
+  reachable RejectBadSemVer {
+    codecCase == CaseBadSemVer and codecOutcome == CodecRejected
+  }
+
+  @requirement("REQ-PROJ-013", "Edge remains traversed when Source re-enters running on a later attempt after Target started")
+  reachable RetryRetainsTraversedEdge {
+    sourceVis == VisRunning and targetVis == VisWaiting and edgeTraversed and maxSeq == 4
+  }
+
+  @requirement("REQ-PROJ-014", "Source failure without success never marks the outgoing edge as traversed")
+  reachable FailedSourceNotTraversed {
+    sourceVis == VisFailed and targetVis == VisIdle and not edgeTraversed
+  }
+}
