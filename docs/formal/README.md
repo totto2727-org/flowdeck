@@ -2,6 +2,8 @@
 
 Use this check when you change the workflow `Store.commit` protocol. The [FSL model](durable-workflow-commit.fsl) covers one existing run and two callers. A fresh commit advances the revision once and publishes the snapshot, event batch, and receipt together. The same encoded command returns the original acknowledgement (ACK), even if another commit advances the revision before the read. A rejected batch leaves the durable rows unchanged.
 
+For the whole-project boundary, including the separate local cockpit, see the [reimplementation contract](system-boundary.md) and [coverage inventory](system-coverage.md). This Store model does not specify the whole project.
+
 ## Run the model and replay its witnesses
 
 Run from the repository root with the locked Vite+ dependencies installed. Use `fslc 5.3.0` from the approved bundle at source commit `b08e371622f114665a1d928170cdfe926cc39952`. Verify the bundle checksums before running the compiler. Set `FSLC` to its absolute executable path if the bundle is not in the default cache location.
