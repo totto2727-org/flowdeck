@@ -1,0 +1,156 @@
+fsl 5
+
+// One HTTP stream. The store supplies current, already filtered projections, not HTML or event payload snapshots.
+spec LocalSse {
+  enum Route {
+    History, Detail
+  }
+
+  enum Phase {
+    Detached, Subscribed, Live, Ended
+  }
+
+  enum DetailView {
+    Missing, Running, Completed
+  }
+
+  enum Signal {
+    NoSignal, RunHere, RunElsewhere, NodeHere, NodeElsewhere, Lag, Closed
+  }
+
+  enum Frame {
+    Silent, EmptyRows, MatchingRows, RunningInspector, CompletedInspector, Comment, Eof
+  }
+
+  enum Cause {
+    Nothing, Initial, Received, Timer
+  }
+
+  type Opens = 0..2
+  state {
+    route: Route, phase: Phase, opens: Opens, rows: Bool, detail: DetailView, pending: Signal, queuedRows: Bool, handled: Signal, cause: Cause, frame: Frame
+  }
+
+  init {
+    route = History phase = Detached opens = 0 rows = false detail = Missing pending = NoSignal queuedRows = false handled = NoSignal cause = Nothing frame = Silent
+  }
+
+  def historyRefresh(s: Signal) = s == RunHere or s == RunElsewhere or s == Lag
+  def detailRefresh(s: Signal) = s == RunHere or s == NodeHere or s == Lag
+  def projection() = if route == History then(if rows then MatchingRows else EmptyRows) else if detail == Missing then Silent else if detail == Running then RunningInspector else CompletedInspector
+
+  @requirement("MODEL-SSE-001", "Represent a committed current history/detail projection independently of queued signals")
+  action snapshot(h: Bool, d: DetailView) {
+    rows = h detail = d frame = Silent cause = Nothing handled = NoSignal
+  }
+
+  @requirement("MODEL-SSE-002", "A new connection registers a fresh receiver before reading an initial view")
+  action connect(r: Route) {
+    requires phase == Detached
+    route = r phase = Subscribed opens = if opens == 0 then 1 else 2 pending = NoSignal handled = NoSignal frame = Silent cause = Nothing
+  }
+
+  @requirement("MODEL-SSE-003", "One signal can be pending even before the first patch")
+  action enqueue(s: Signal) {
+    requires(phase == Subscribed or phase == Live) and pending == NoSignal and s != NoSignal
+    pending = s queuedRows = rows cause = Nothing frame = Silent handled = NoSignal
+  }
+
+  @requirement("MODEL-SSE-004", "Emit current filtered rows or an existing selected inspector, keeping queued work")
+  action initial() {
+    requires phase == Subscribed
+    phase = Live frame = projection() cause = Initial handled = NoSignal
+    ensures pending == old(pending)
+  }
+
+  @requirement("MODEL-SSE-005", "Route the notification, reread current data, or end the stream on closure")
+  action consume() {
+    requires phase == Live and pending != NoSignal
+    let s = pending
+    let refresh = if route == History then historyRefresh(s) else detailRefresh(s)
+    frame = if s == Closed then Eof else if refresh then projection() else Silent
+    handled = s pending = NoSignal cause = Received phase = if s == Closed then Ended else Live
+  }
+
+  @requirement("MODEL-SSE-006", "An idle timeout emits a comment, not a Datastar patch")
+  action idleTimeout() {
+    requires phase == Live and pending == NoSignal
+    cause = Timer frame = Comment handled = NoSignal
+  }
+
+  @requirement("MODEL-SSE-007", "A client disconnect abandons the old receiver and any pending work")
+  action disconnect() {
+    requires phase != Detached
+    phase = Detached pending = NoSignal handled = NoSignal cause = Nothing frame = Silent
+  }
+
+  @requirement("MODEL-SSE-008", "Only the history route patches rows; only the selected detail route patches an inspector")
+  invariant TargetIsolation {
+    (frame == MatchingRows => route == History and rows) and(frame == EmptyRows => route == History and not rows) and(frame == RunningInspector => route == Detail and detail == Running) and(frame == CompletedInspector => route == Detail and detail == Completed)
+  }
+
+  @requirement("MODEL-SSE-009", "Node-only notifications never refresh history; unrelated notifications never refresh detail")
+  invariant IgnoreUnrelated {
+    cause == Received and((route == History and(handled == NodeHere or handled == NodeElsewhere)) or(route == Detail and(handled == RunElsewhere or handled == NodeElsewhere))) => frame == Silent
+  }
+
+  @requirement("MODEL-SSE-010", "A positive refresh uses the current projection, even if the event's own data is stale")
+  invariant CurrentView {
+    (cause == Initial or(cause == Received and((route == History and historyRefresh(handled)) or(route == Detail and detailRefresh(handled))))) => frame == projection()
+  }
+
+  @requirement("MODEL-SSE-011", "No patch precedes initialization or follows a closed channel")
+  invariant StreamBoundary {
+    (phase == Subscribed or phase == Detached => frame == Silent) and(frame == Eof => phase == Ended and handled == Closed) and(frame == Comment => phase == Live and cause == Timer)
+  }
+
+  @requirement("MODEL-SSE-012", "Subscribe before initial read without dropping an intervening notification")
+  reachable QueuedAtInitial {
+    cause == Initial and pending == RunHere and frame == MatchingRows
+  }
+
+  @requirement("MODEL-SSE-013", "A lifecycle change from another run still refreshes filtered history")
+  reachable OtherRunRefreshesHistory {
+    cause == Received and handled == RunElsewhere and frame == EmptyRows
+  }
+
+  @requirement("MODEL-SSE-014", "History ignores a node-only signal even with rows to display")
+  reachable HistoryIgnoresNode {
+    route == History and rows and handled == NodeHere and frame == Silent
+  }
+
+  @requirement("MODEL-SSE-015", "A selected node change patches an existing inspector")
+  reachable SelectedNodePatch {
+    handled == NodeHere and frame == RunningInspector
+  }
+
+  @requirement("MODEL-SSE-016", "Even an existing selected inspector gets no patch for another run")
+  reachable DetailIgnoresOther {
+    route == Detail and detail == Completed and handled == RunElsewhere and frame == Silent
+  }
+
+  @requirement("MODEL-SSE-017", "Lag rereads history that changed after the modeled signal was queued")
+  reachable LagReprojects {
+    handled == Lag and not queuedRows and frame == MatchingRows
+  }
+
+  @requirement("MODEL-SSE-018", "A missing selected run produces no synthetic removal on lag")
+  reachable MissingOnLag {
+    route == Detail and detail == Missing and handled == Lag and frame == Silent
+  }
+
+  @requirement("MODEL-SSE-019", "Reconnection sends the current selected inspector instead of backfilling notifications")
+  reachable FreshOnReconnect {
+    opens == 2 and cause == Initial and frame == CompletedInspector
+  }
+
+  @requirement("MODEL-SSE-020", "A missing selection can stay connected and receive a heartbeat")
+  reachable IdleMissing {
+    route == Detail and detail == Missing and frame == Comment
+  }
+
+  @requirement("MODEL-SSE-021", "Closed receiver ends normally without an extra application patch")
+  reachable ReceiverEnded {
+    phase == Ended and frame == Eof
+  }
+}
