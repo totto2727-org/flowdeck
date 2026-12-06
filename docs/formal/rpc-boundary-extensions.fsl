@@ -1,0 +1,109 @@
+fsl 5
+
+// C05 RPC boundary extensions: pure interruption preservation, malformed wire
+// rejection without secret reflection, and full domain-error RFC 9457 classification.
+spec RpcBoundaryExtensions {
+  enum WireInput {
+    WireNone, WireValidSuccess, WireNonText, WireBadJson, WireBadEnvelope, WireBadProblem,
+    WirePureInterrupt, WireConflict, WireInvalidOp, WireInvalidSnapshot, WireSchemaError
+  }
+
+  enum Outcome {
+    OutIdle, OutValue, OutInterrupted, OutExternalInvalid,
+    OutProblemConflict, OutProblemInvalidOp, OutProblemInvalidSnapshot, OutProblemInvalidRequest
+  }
+
+  state {
+    input: WireInput, outcome: Outcome,
+    leakedSecret: Bool, loggedError: Bool
+  }
+
+  init {
+    input = WireNone outcome = OutIdle
+    leakedSecret = false loggedError = false
+  }
+
+  @requirement("REQ-RPCEXT-001", "Preserve pure interruption without logging an error or synthesizing a Problem Details envelope")
+  action handleInterrupt() {
+    input = WirePureInterrupt outcome = OutInterrupted
+    leakedSecret = false loggedError = false
+  }
+
+  @requirement("REQ-RPCEXT-002", "Reject non-text, invalid JSON, bad envelope, or bad problem payloads as ExternalError without retaining peer secret bytes")
+  action decodePeerWire(w: WireInput) {
+    requires w == WireValidSuccess or w == WireNonText or w == WireBadJson or w == WireBadEnvelope or w == WireBadProblem
+    input = w
+    outcome = if w == WireValidSuccess then OutValue else OutExternalInvalid
+    leakedSecret = false
+    loggedError = false
+  }
+
+  @requirement("REQ-RPCEXT-003", "Classify domain failures to fixed RFC 9457 titles and log once at the responder")
+  action respondDomainFailure(w: WireInput) {
+    requires w == WireConflict or w == WireInvalidOp or w == WireInvalidSnapshot or w == WireSchemaError
+    input = w
+    outcome = if w == WireConflict then OutProblemConflict else if w == WireInvalidOp then OutProblemInvalidOp else if w == WireInvalidSnapshot then OutProblemInvalidSnapshot else OutProblemInvalidRequest
+    leakedSecret = false
+    loggedError = true
+  }
+
+  @requirement("INV-RPCEXT-004", "Peer secret bytes never leak into caller errors or wire responses")
+  invariant NeverLeakSecret {
+    not leakedSecret
+  }
+
+  @requirement("INV-RPCEXT-005", "Pure interruption never logs an error and never turns into an ExternalError or Problem Details")
+  invariant PureInterruptPreserved {
+    input == WirePureInterrupt => outcome == OutInterrupted and not loggedError
+  }
+
+  @requirement("INV-RPCEXT-006", "Malformed peer replies always fail with ExternalError(InvalidRpcResponse), never OutValue")
+  invariant MalformedWireRejected {
+    (input == WireNonText or input == WireBadJson or input == WireBadEnvelope or input == WireBadProblem) => outcome == OutExternalInvalid
+  }
+
+  @requirement("REQ-RPCEXT-007", "Pure interruption stays interrupted with zero error logs")
+  reachable InterruptPreserved {
+    input == WirePureInterrupt and outcome == OutInterrupted and not loggedError
+  }
+
+  @requirement("REQ-RPCEXT-008", "Non-text wire reply fails cleanly without secret reflection")
+  reachable RejectNonTextWire {
+    input == WireNonText and outcome == OutExternalInvalid
+  }
+
+  @requirement("REQ-RPCEXT-009", "Invalid JSON wire string fails cleanly without secret reflection")
+  reachable RejectBadJsonWire {
+    input == WireBadJson and outcome == OutExternalInvalid
+  }
+
+  @requirement("REQ-RPCEXT-010", "Malformed Result envelope fails cleanly without secret reflection")
+  reachable RejectBadEnvelopeWire {
+    input == WireBadEnvelope and outcome == OutExternalInvalid
+  }
+
+  @requirement("REQ-RPCEXT-011", "Malformed Problem Details body fails cleanly without secret reflection")
+  reachable RejectBadProblemWire {
+    input == WireBadProblem and outcome == OutExternalInvalid
+  }
+
+  @requirement("REQ-RPCEXT-012", "Conflict maps to RFC 9457 conflict")
+  reachable ClassifyConflict {
+    input == WireConflict and outcome == OutProblemConflict and loggedError
+  }
+
+  @requirement("REQ-RPCEXT-013", "InvalidOperation maps to RFC 9457 invalid-operation")
+  reachable ClassifyInvalidOp {
+    input == WireInvalidOp and outcome == OutProblemInvalidOp and loggedError
+  }
+
+  @requirement("REQ-RPCEXT-014", "InvalidSnapshot maps to RFC 9457 invalid-snapshot")
+  reachable ClassifyInvalidSnapshot {
+    input == WireInvalidSnapshot and outcome == OutProblemInvalidSnapshot and loggedError
+  }
+
+  @requirement("REQ-RPCEXT-015", "SchemaError maps to RFC 9457 invalid-request")
+  reachable ClassifySchemaError {
+    input == WireSchemaError and outcome == OutProblemInvalidRequest and loggedError
+  }
+}
