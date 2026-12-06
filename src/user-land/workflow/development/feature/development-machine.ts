@@ -3,6 +3,7 @@ import { Effect, Match, Predicate, Schema } from 'effect'
 
 import { PiExecutionFields, PiNodeEffects, piExecutionData, piNodeEvent } from '@/core/feature/pi/node'
 import type { PiExecution, PiResult } from '@/core/feature/pi/node'
+import { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 import { ResumeEvent, WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
 
@@ -29,7 +30,7 @@ export const DevelopmentStates = Machine.state({
       annotations: taskAnnotations('Implement task'),
       // oxlint-disable-next-line eslint/sort-keys -- Native Machine orders implementation states and transitions by declaration.
       states: {
-        allocate: {},
+        allocate: { type: 'active' },
         intent: executionState,
         awaiting: executionState,
         polling: executionState,
@@ -40,7 +41,7 @@ export const DevelopmentStates = Machine.state({
       annotations: taskAnnotations('Verify and fix'),
       // oxlint-disable-next-line eslint/sort-keys -- Native Machine orders verification states and transitions by declaration.
       states: {
-        allocate: {},
+        allocate: { type: 'active' },
         intent: executionState,
         awaiting: executionState,
         polling: executionState,
@@ -97,8 +98,15 @@ const pi = {
       const checkpoint = yield* WorkflowCheckpoint
       const effects = yield* PiNodeEffects
       yield* checkpoint.checkpoint([
-        ...(input.nodeId === 'implement' ? [{ payload: {}, type: 'run.started' } satisfies EventDraft] : []),
-        piNodeEvent({ execution: input.execution, nodeId: input.nodeId, type: 'node.started' }),
+        ...(input.nodeId === 'implement'
+          ? [{ payload: emptyEventPayload, type: 'run.started' } satisfies EventDraft]
+          : []),
+        piNodeEvent({
+          execution: input.execution,
+          nodeId: input.nodeId,
+          payload: emptyEventPayload,
+          type: 'node.started',
+        }),
       ])
       return yield* effects.submit(input)
     }),
@@ -128,8 +136,6 @@ export const DevelopmentMachine = Machine.make({
     version: input.version,
   }),
   states: {
-    completed: {},
-    failed: {},
     implement: {
       initial: { target: 'implement.allocate' },
       states: {

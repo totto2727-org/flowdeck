@@ -78,9 +78,7 @@ export const decodeEventRow = Effect.fn('D1Store.decodeEventRow')(function* (
   const payload = yield* decodeObject(yield* fromJson(row.payload_json))
   const columns = [row.node_id, row.execution_id, row.attempt]
   // oxlint-disable-next-line rules/prefer-is-nullish -- SQL NULL encodes an absent execution. Missing or mixed columns must fail domain validation.
-  const execution = Array.every(columns, Predicate.isNull)
-    ? {}
-    : { attempt: row.attempt, executionId: row.execution_id, nodeId: row.node_id }
+  const hasExecution = !Array.every(columns, Predicate.isNull)
   return yield* decodeEvent({
     createdAt: row.created_at,
     eventId: row.event_id,
@@ -88,6 +86,6 @@ export const decodeEventRow = Effect.fn('D1Store.decodeEventRow')(function* (
     runId: row.run_id,
     sequence: row.sequence,
     type: row.type,
-    ...execution,
+    ...(hasExecution && { attempt: row.attempt, executionId: row.execution_id, nodeId: row.node_id }),
   })
 })

@@ -5,6 +5,7 @@ import type { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { makeExecutionId } from '@/core/feature/workflow/domain/identity'
 import { JsonObject } from '@/core/feature/workflow/domain/model'
 import { projectMachineGraph } from '@/core/feature/workflow/graph'
+import { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 import { ResumeEvent, WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 
 import { demoVersion1 } from './input.ts'
@@ -34,8 +35,8 @@ export const demoVersion1Machine = Machine.make({
       Effect.gen(function* () {
         const checkpoint = yield* WorkflowCheckpoint
         yield* checkpoint.checkpoint([
-          { payload: {}, type: 'run.started' },
-          { type: 'node.started', ...nodeEvent('prepare', state.prepareExecutionId), payload: {} },
+          { payload: emptyEventPayload, type: 'run.started' },
+          { type: 'node.started', ...nodeEvent('prepare', state.prepareExecutionId), payload: emptyEventPayload },
         ])
         return {
           approvalExecutionId: yield* allocateExecution,
@@ -65,7 +66,6 @@ export const demoVersion1Machine = Machine.make({
       },
     },
     approval: { on: { Resume: { data: ({ state }) => approvalData(state), target: 'allocatingPublish' } } },
-    completed: {},
     prepare: {
       invoke: {
         input: ({ state }) => state,

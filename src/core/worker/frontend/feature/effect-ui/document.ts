@@ -1,16 +1,15 @@
-import { Effect, Match, Option, Predicate, Schema } from 'effect'
+import { Effect, Function, Match, Option, Predicate, Schema } from 'effect'
 import { Head } from 'effect/ui'
 // oxlint-disable-next-line rules/no-effect-subpath-import -- The official host and SSR renderer live in the HTML subpath.
 import { Html, HtmlServer } from 'effect/ui/html'
 
-import { Dashboard } from '@/core/worker/frontend/ui/dashboard/dashboard'
+import { Dashboard, noDashboardNotice } from '@/core/worker/frontend/ui/dashboard/dashboard'
 import { dashboardPath } from '@/core/worker/frontend/ui/dashboard/paths'
 import { themeBootstrap } from '@/core/worker/frontend/ui/dashboard/theme'
 import { TraceDetail } from '@/core/worker/frontend/ui/trace/trace'
 
 import { DashboardViewProps } from './dashboard-data.ts'
 
-const noNotice = Schema.TaggedStruct('None', {}).make({})
 const localOrigin = 'https://flowdeck.invalid'
 const tracePath = (props: DashboardViewProps, runId: string): string => {
   const path = dashboardPath(Option.fromNullishOr(props.workflowId), Option.some(runId))
@@ -23,12 +22,12 @@ const tracePath = (props: DashboardViewProps, runId: string): string => {
 
 const DashboardPage = Html.component({
   message: Schema.Never,
-  model: Schema.Struct({}),
+  model: Schema.Undefined,
   name: 'FlowdeckDashboard',
   props: DashboardViewProps,
 }).make({
   head: () => [Head.title('Flowdeck')],
-  init: () => ({}),
+  init: Function.constUndefined,
   update: (page) => page.model,
   view: (html) => {
     const { nodeId, runs, selection, workflowId, workflows } = html.props
@@ -46,7 +45,7 @@ const DashboardPage = Html.component({
       }),
     )
     return Dashboard(html, {
-      notice: noNotice,
+      notice: noDashboardNotice,
       runs,
       selected,
       trace: Option.getOrUndefined(trace),

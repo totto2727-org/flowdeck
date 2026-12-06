@@ -1,4 +1,4 @@
-import { Array, Function, Option, Schema } from 'effect'
+import { Array, Data, Function, Option, Schema } from 'effect'
 import type { View } from 'effect/ui'
 
 import type { RunId, WorkflowId } from '@/core/feature/workflow/domain/identity'
@@ -19,10 +19,12 @@ const linkStyle =
 // oxlint-disable-next-line eslint/no-redeclare -- Expose the notice schema and its inferred type under the same name.
 export const DashboardNotice = Schema.TaggedUnion({
   Error: { message: Schema.String },
+  // oxlint-disable-next-line rules/no-empty-object -- The Effect Schema tagged-union builder requires fields for the payload-less None case.
   None: {},
   Status: { message: Schema.String },
 })
 export type DashboardNotice = typeof DashboardNotice.Type
+export const noDashboardNotice = Data.taggedEnum<DashboardNotice>().None()
 
 export type DashboardProps<Message> = Readonly<{
   notice: DashboardNotice

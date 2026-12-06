@@ -10,7 +10,7 @@ import { presentDetail, presentRun, presentWorkflow } from '@/core/worker/fronte
 import { HttpStatus } from '@/share/feature/http/status'
 
 import { readStartRunForm, requireSameOrigin } from './browser-forms.ts'
-import { DashboardSearch, Overview, SelectedRun } from './dashboard-data.ts'
+import { DashboardSearch, overview, SelectedRun } from './dashboard-data.ts'
 import type { DashboardViewProps } from './dashboard-data.ts'
 
 export const privateHeaders = { 'cache-control': 'private, no-store' }
@@ -42,7 +42,7 @@ const loadDashboard = (search: DashboardSearch): Effect.Effect<DashboardViewProp
       nodeOnly: search.nodeOnly === '1',
       runs: Array.map(runs.runs, (run) => presentRun(run)),
       selection: Option.match(detail, {
-        onNone: () => Overview.make({}),
+        onNone: () => overview,
         onSome: (run) => SelectedRun.make({ detail: presentDetail(run) }),
       }),
       ...(!Predicate.isNullish(search.workflowId) && { workflowId: search.workflowId }),

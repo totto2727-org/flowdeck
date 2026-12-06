@@ -1,4 +1,4 @@
-import { Array, Option, Predicate, Schema, Tuple } from 'effect'
+import { Array, Function, Option, Predicate, Schema, Tuple } from 'effect'
 import { Command, UiSchema } from 'effect/ui'
 import type { View } from 'effect/ui'
 // oxlint-disable-next-line rules/no-effect-subpath-import -- The HTML component nodes and commands are exported only here.
@@ -274,11 +274,11 @@ const runPanel = (html: HtmlView, props: typeof Props.Type): Content => {
 
 export const TraceDetail = Html.component({
   message: Message,
-  model: Schema.Struct({}),
+  model: Schema.Undefined,
   name: 'TraceDetail',
   props: Props,
 }).make({
-  init: () => ({}),
+  init: Function.constUndefined,
   update: {
     FocusNode: (page, { nodeId }) =>
       page.run(HtmlCommand.Focus.make({ ref: GraphNode.at(nodeId) }).pipe(Command.asNoop)),

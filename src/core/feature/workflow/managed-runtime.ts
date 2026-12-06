@@ -1,5 +1,5 @@
 import { Machine } from '@typeonce/effect-machine'
-import { Context, Deferred, Effect, MutableHashMap, Option, Schema, Semaphore } from 'effect'
+import { Context, Data, Deferred, Effect, MutableHashMap, Option, Schema, Semaphore } from 'effect'
 import type { Cause, Scope } from 'effect'
 
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'
@@ -14,14 +14,17 @@ import type { ManagedPersistence, Persist } from './managed-persistence.ts'
 import { restoreManagedSnapshot } from './managed-snapshot.ts'
 import type { ManagedRestoration } from './managed-snapshot.ts'
 
+export { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 export type { EventDraft } from '@/core/feature/workflow/lifecycle'
 export { ManagedSnapshot, encodeManagedSnapshot, restoreManagedSnapshot } from './managed-snapshot.ts'
 export type { ManagedRestoration } from './managed-snapshot.ts'
 
 // oxlint-disable-next-line eslint/no-redeclare -- The native machine protocol uses ResumeEvent as both the schema and the event type.
-export const ResumeEvent = Schema.TaggedStruct('Resume', {})
+export const ResumeEvent =
+  // oxlint-disable-next-line rules/no-empty-object -- Machine events require a tagged schema; Resume has no fields and TaggedStruct requires a fields descriptor.
+  Schema.TaggedStruct('Resume', {})
 export type ResumeEvent = typeof ResumeEvent.Type
-export const resumeEvent: ResumeEvent = ResumeEvent.make({})
+export const resumeEvent: ResumeEvent = Data.taggedEnum<ResumeEvent>().Resume()
 
 /** Command-local persistence capability. Storage errors fail the host, not a business invoke outcome. */
 export class WorkflowCheckpoint extends Context.Service<

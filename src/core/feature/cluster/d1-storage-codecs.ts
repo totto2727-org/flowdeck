@@ -28,9 +28,11 @@ export const decodeSnapshot = Schema.decodeEffect(SnapshotJson)
 const Origin = Schema.Union([
   Schema.TaggedStruct('Request', { requestId: Snowflake.SnowflakeFromString }),
   Schema.TaggedStruct('Invocation', { id: Schema.String, path: Schema.String }),
+  // oxlint-disable-next-line rules/no-empty-object -- The ClusterMachine Timers wire tag carries no fields; TaggedStruct requires a fields descriptor.
   Schema.TaggedStruct('Timers', {}),
 ]) satisfies Schema.Codec<ClusterMachine.Checkpoint.Origin, unknown>
 const Progress = Schema.Union([
+  // oxlint-disable-next-line rules/no-empty-object -- The ClusterMachine Settled wire tag carries no fields; TaggedStruct requires a fields descriptor.
   Schema.TaggedStruct('Settled', {}),
   Schema.TaggedStruct('Waiting', { dueAt: Schema.Int }),
   Schema.TaggedStruct('Child', { entityId: Schema.String }),
@@ -39,6 +41,7 @@ const Invocations = Schema.Record(Schema.String, Schema.Record(Schema.String, Pr
 const Status = Schema.Union([
   Schema.TaggedStruct('Active', { invocations: Invocations }),
   Schema.TaggedStruct('Failed', { failure: Schema.String }),
+  // oxlint-disable-next-line rules/no-empty-object -- The ClusterMachine Stopped wire tag carries no fields; TaggedStruct requires a fields descriptor.
   Schema.TaggedStruct('Stopped', {}),
 ]) satisfies Schema.Codec<ClusterMachine.Checkpoint.Status>
 

@@ -41,11 +41,11 @@ const outcome = Data.taggedEnum<PiOutcome>()
 interface PiEventInput {
   execution: PiExecution
   nodeId: string
-  payload?: EventDraft['payload']
+  payload: EventDraft['payload']
   type: 'node.started' | 'node.succeeded' | 'node.failed' | 'run.waiting'
 }
 
-export const piNodeEvent = ({ execution, nodeId, payload = {}, type }: PiEventInput): EventDraft => ({
+export const piNodeEvent = ({ execution, nodeId, payload, type }: PiEventInput): EventDraft => ({
   attempt: execution.attempt,
   executionId: execution.executionId,
   nodeId,

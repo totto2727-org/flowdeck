@@ -24,7 +24,7 @@ export const themeBootstrap = `(() => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '${darkColor}' : '${lightColor}')
 })()`
 
-// Mount runs only in the browser, after the pre-paint script has determined the active theme.
+// oxlint-disable-next-line rules/no-empty-object -- Mount.make requires an options argument for this no-argument browser mount.
 const ReadTheme = Mount.make('ReadFlowdeckTheme', {}, (button: HTMLButtonElement) =>
   Effect.sync((): Theme => (button.ownerDocument.documentElement.dataset[themeData] === 'light' ? 'light' : 'dark')),
 )
@@ -43,13 +43,18 @@ const SetTheme = Command.make('SetFlowdeckTheme', { args: { theme: ThemeSchema }
   }),
 )
 
-const ThemeMessage = UiSchema.TaggedEnum({ ThemeLoaded: { theme: ThemeSchema }, ThemeToggled: {} })
+const ThemeMessage = UiSchema.TaggedEnum({
+  ThemeLoaded: { theme: ThemeSchema },
+  // oxlint-disable-next-line rules/no-empty-object -- Effect UI's tagged message builder requires fields for the payload-less toggle event.
+  ThemeToggled: {},
+})
 const ThemeModel = Schema.Literals(['awaiting-browser', 'dark', 'light'])
 
 export const ThemeToggle = Html.component({
   message: ThemeMessage,
   model: ThemeModel,
   name: 'FlowdeckThemeToggle',
+  props: Schema.Undefined,
 }).make({
   init: () => 'awaiting-browser',
   update: {

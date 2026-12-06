@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Data, Schema } from 'effect'
 
 import { NodeId, RunId, WorkflowId } from '@/core/feature/workflow/domain/identity'
 import { RunDetailView, RunView, WorkflowView } from '@/core/worker/frontend/feature/view-model'
@@ -12,7 +12,9 @@ export const DashboardSearch = Schema.Struct({
 })
 export type DashboardSearch = typeof DashboardSearch.Type
 
+// oxlint-disable-next-line rules/no-empty-object -- Effect Schema requires fields for the payload-less Overview case of the dashboard selection.
 export const Overview = Schema.TaggedStruct('Overview', {})
+export const overview = Data.taggedEnum<typeof Overview.Type>().Overview()
 export const SelectedRun = Schema.TaggedStruct('Run', { detail: RunDetailView })
 const DashboardSelection = Schema.Union([Overview, SelectedRun])
 

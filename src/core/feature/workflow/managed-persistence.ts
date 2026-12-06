@@ -3,7 +3,7 @@ import { Array, DateTime, Effect, Ref } from 'effect'
 import { makeCommitIdGenerator, makeEventIdGenerator } from '@/core/feature/workflow/domain/identity'
 import type { RunId } from '@/core/feature/workflow/domain/identity'
 import type { JsonObject, Run, RunStatus, WorkflowVersion } from '@/core/feature/workflow/domain/model'
-import { LifecycleHook } from '@/core/feature/workflow/lifecycle'
+import { emptyEventPayload, LifecycleHook } from '@/core/feature/workflow/lifecycle'
 import type { EventDraft } from '@/core/feature/workflow/lifecycle'
 import type { WorkflowFailure } from '@/core/feature/workflow/services/failures'
 import type { StoreService } from '@/core/feature/workflow/services/store'
@@ -36,7 +36,8 @@ type Change = Readonly<{
 const commit = Effect.fn(function* (dependencies: Dependencies, run: Run, change: Change) {
   const { drafts, runId, snapshot, status } = change
   const updatedAt = yield* DateTime.now
-  const resumed: Readonly<EventDraft[]> = run.status === 'waiting' ? [{ payload: {}, type: 'run.resumed' }] : []
+  const resumed: Readonly<EventDraft[]> =
+    run.status === 'waiting' ? [{ payload: emptyEventPayload, type: 'run.resumed' }] : []
   const events = yield* Effect.forEach(Array.appendAll(resumed, drafts), (draft) =>
     dependencies.eventId().pipe(Effect.map((id) => ({ ...draft, createdAt: updatedAt, eventId: id }))),
   )

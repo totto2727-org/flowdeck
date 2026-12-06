@@ -6,7 +6,12 @@ import { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { JsonObject } from '@/core/feature/workflow/domain/model'
 import type { GraphDefinition, Run, RunStatus, WorkflowSummary } from '@/core/feature/workflow/domain/model'
 import { projectMachineGraph } from '@/core/feature/workflow/graph'
-import { ManagedSnapshot, makeManagedExecutor, restoreManagedSnapshot } from '@/core/feature/workflow/managed-runtime'
+import {
+  emptyEventPayload,
+  ManagedSnapshot,
+  makeManagedExecutor,
+  restoreManagedSnapshot,
+} from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
 import type { WorkflowFailure } from '@/core/feature/workflow/services/failures'
 
@@ -63,7 +68,7 @@ const terminalEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> =
         payload: { output: completed.value.result },
         type: 'node.succeeded',
       }),
-      { payload: {}, type: 'run.completed' },
+      { payload: emptyEventPayload, type: 'run.completed' },
     ]
   }
   const failed = DevelopmentStates.get(state, 'failed')
@@ -75,7 +80,7 @@ const terminalEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> =
         payload: { message: failed.value.message },
         type: 'node.failed',
       }),
-      { payload: {}, type: 'run.failed' },
+      { payload: emptyEventPayload, type: 'run.failed' },
     ]
   }
   return []
@@ -84,11 +89,20 @@ const terminalEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> =
 const boundaryEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> => {
   const implementing = DevelopmentStates.get(state, 'implement.awaiting')
   if (Option.isSome(implementing)) {
-    return [piNodeEvent({ execution: implementing.value, nodeId: 'implement', type: 'run.waiting' })]
+    return [
+      piNodeEvent({
+        execution: implementing.value,
+        nodeId: 'implement',
+        payload: emptyEventPayload,
+        type: 'run.waiting',
+      }),
+    ]
   }
   const verifying = DevelopmentStates.get(state, 'verify.awaiting')
   if (Option.isSome(verifying)) {
-    return [piNodeEvent({ execution: verifying.value, nodeId: 'verify', type: 'run.waiting' })]
+    return [
+      piNodeEvent({ execution: verifying.value, nodeId: 'verify', payload: emptyEventPayload, type: 'run.waiting' }),
+    ]
   }
   return terminalEvents(state)
 }

@@ -5,6 +5,7 @@ import { SecureRandom } from 'effect/crypto'
 import { ExternalError, InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { ExecutionId } from '@/core/feature/workflow/domain/identity'
 import type { RunStatus } from '@/core/feature/workflow/domain/model'
+import { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
 
@@ -31,7 +32,7 @@ const stateConfig = (labels: DemoLabels) =>
   ({
     // oxlint-disable-next-line eslint/sort-keys -- The native Machine uses declaration order for projected graph nodes and active snapshot states.
     states: {
-      Ready: {},
+      Ready: { type: 'active' },
       prepare: DemoData.cases.prepare.annotate({ description: 'task', title: labels.prepare }),
       approval: DemoData.cases.approval.annotate({ description: 'checkpoint', title: 'Manual approval' }),
       allocatingPublish: DemoData.cases.allocatingPublish,
@@ -67,7 +68,7 @@ export const publish = (
     const checkpoint = yield* WorkflowCheckpoint
     yield* checkpoint.checkpoint([
       { type: 'node.succeeded', ...nodeEvent('approval', state.approvalExecutionId), payload: { approved: true } },
-      { type: 'node.started', ...nodeEvent('publish', state.publishExecutionId), payload: {} },
+      { type: 'node.started', ...nodeEvent('publish', state.publishExecutionId), payload: emptyEventPayload },
     ])
     return {
       ...approvalData(state),
@@ -92,15 +93,15 @@ export const demoBoundaryEvents = (state: DemoNativeState): Readonly<EventDraft[
     const data = Option.getOrThrow(states.get(state, 'approval'))
     return [
       { type: 'node.succeeded', ...nodeEvent('prepare', data.prepareExecutionId), payload: { output: data.prepared } },
-      { type: 'node.started', ...nodeEvent('approval', data.approvalExecutionId), payload: {} },
-      { type: 'run.waiting', ...nodeEvent('approval', data.approvalExecutionId), payload: {} },
+      { type: 'node.started', ...nodeEvent('approval', data.approvalExecutionId), payload: emptyEventPayload },
+      { type: 'run.waiting', ...nodeEvent('approval', data.approvalExecutionId), payload: emptyEventPayload },
     ]
   }
   if (states.matches(state, 'completed')) {
     const data = Option.getOrThrow(states.get(state, 'completed'))
     return [
       { type: 'node.succeeded', ...nodeEvent('publish', data.publishExecutionId), payload: { output: data.result } },
-      { payload: {}, type: 'run.completed' },
+      { payload: emptyEventPayload, type: 'run.completed' },
     ]
   }
   return []
