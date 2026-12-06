@@ -27,7 +27,7 @@ To replay against another storage adapter, start each witness with no checkpoint
 
 Each command uses definition ID `cluster-storage-test`, definition version `1` as text, an active status with an empty invocation map, and a version-2 machine snapshot with exactly the listed active path. `Empty` denotes an absent checkpoint. The `initial` and `fresh` flags correspond to the first and second request ID respectively.
 
-The finite model uses two request IDs, two addresses, bounded representative revisions, and a timer-origin checkpoint. Existing native integration tests separately exercise competing writers, invocation progress, fresh host construction and public error mapping. This is not a model of unbounded revisions or receipts, interruption at every stage, deployed D1 outages, legacy checkpoint migration, sharding, durable mailbox delivery, or the atomicity of checkpoint writes with emitted messages.
+The finite model uses two request IDs, two addresses, bounded representative revisions, and a timer-origin checkpoint. Existing native integration tests separately exercise competing writers, invocation progress, fresh host construction and public error mapping. The [populated checkpoint migration](cluster-migration.md) separately checks the legacy format boundary and cold reopen. This is not a model of unbounded revisions or receipts, interruption at every stage, deployed D1 outages, sharding, durable mailbox delivery, or the atomicity of checkpoint writes with emitted messages.
 
 ## Reproduce
 
