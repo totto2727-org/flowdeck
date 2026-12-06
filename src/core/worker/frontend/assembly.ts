@@ -67,7 +67,9 @@ export const makeControlFetch = Effect.gen(function* () {
 })
 
 const nativeControlFetch = Layer.effect(FetchHttpClient.Fetch, makeControlFetch)
+// oxlint-disable-next-line rules/no-effect-provide -- Frontend request composition installs native binding fetch as the Effect HTTP transport.
 const controlHttpClient = FetchHttpClient.layer.pipe(Layer.provide(nativeControlFetch))
+// oxlint-disable-next-line rules/no-effect-provide -- The request-local Control client uses the transport built from the current Worker bindings.
 const controlApi = Layer.effect(ControlApi, makeControlApi).pipe(Layer.provide(controlHttpClient))
 const admission = Layer.effect(FrontendAdmission, makeFrontendAdmission)
 /** Build authorization and Control adapters with the current request's native bindings. */

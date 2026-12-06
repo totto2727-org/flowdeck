@@ -23,4 +23,7 @@ export const WorkerResources = Effect.gen(function* () {
   const control = yield* Control
   const frontend = yield* Frontend
   return { control, development, frontend, workflow, workflows }
-}).pipe(Effect.provide(ApplicationLayer))
+}).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- Alchemy enumerates resource handles from the complete layer selected at deployment entry.
+  Effect.provide(ApplicationLayer),
+)

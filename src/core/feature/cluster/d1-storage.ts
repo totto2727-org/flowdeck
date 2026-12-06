@@ -131,4 +131,7 @@ export const D1ClusterMachineStorage = Layer.effect(
       loadForRequest: (address, requestId) => load(address, Option.some(requestId)),
     })
   }),
-).pipe(Layer.provide(AlchemyQueryExecutorLive))
+).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- The D1 storage layer selects the Alchemy executor, leaving the host to supply its D1 client.
+  Layer.provide(AlchemyQueryExecutorLive),
+)

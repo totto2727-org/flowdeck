@@ -111,4 +111,7 @@ export const dashboardRoutes = <R>(
     HttpRouter.route('HEAD', '/', dashboard(render)),
     HttpRouter.route('POST', '/runs/start', startRun),
     HttpRouter.route('POST', '/runs/:runId/resume', resumeRun),
-  ]).pipe(HttpRouter.provideRequest(RunCreationBodyBudget))
+  ]).pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- Dashboard HTTP body readers get the shared ingress budget at route registration.
+    HttpRouter.provideRequest(RunCreationBodyBudget),
+  )

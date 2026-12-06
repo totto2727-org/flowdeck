@@ -1,5 +1,6 @@
 import { DurableObjectState, WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { Lifecycle } from 'agents/lifecycle'
+import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Effect, Predicate } from 'effect'
 
 import { makeContainerHarness } from './feature/container-harness.ts'
@@ -15,6 +16,7 @@ const switchingProtocols = 101
 export const makePiSdk = Effect.gen(function* () {
   const state = yield* DurableObjectState
   const env = yield* WorkerEnvironment.pipe(Effect.flatMap(decodeEnvironment), Effect.orDie)
+  const runtime = yield* RuntimeContext
   const lease = yield* makeContainerLease
   const host = new ContainerSdkHost(state.raw, env, {
     renew: lease.renew,
@@ -30,7 +32,9 @@ export const makePiSdk = Effect.gen(function* () {
   const lifecycle = new Lifecycle(host).use(harness)
   const sandbox = yield* makeHarnessSandbox({
     harness,
-    initialize: (runId) => lease.initialize(lifecycle, runId),
+    initialize: (runId) =>
+      // oxlint-disable-next-line rules/no-effect-provide -- Close the native lease storage over this DO runtime, not the invoking Machine or request context.
+      lease.initialize(lifecycle, runId).pipe(Effect.provideService(RuntimeContext, runtime)),
     modelId,
   })
   return {

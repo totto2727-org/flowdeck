@@ -20,6 +20,8 @@ type WorkflowRuntime<E, R> = Layer.Layer<
 // The composition root supplies the installed workflows.
 export const makeWorkflowRuntime = <E, R>(registry: Layer.Layer<WorkflowRegistry, E, R>): WorkflowRuntime<E, R> => {
   const dependencies = Layer.mergeAll(WorkflowStoreLive, registry, SecureRandom.layerWebCrypto)
+  // oxlint-disable-next-line rules/no-effect-provide -- The integration Worker assembles the workflow service with persistence and the installed registry.
   const live = Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(dependencies))
+  // oxlint-disable-next-line rules/no-effect-provide -- The integration Worker supplies the native database binding at its runtime root.
   return Layer.mergeAll(live, SecureRandom.layerWebCrypto).pipe(Layer.provide(QueryDatabaseBinding))
 }

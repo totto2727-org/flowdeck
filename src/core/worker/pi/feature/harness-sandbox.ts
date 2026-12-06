@@ -1,7 +1,5 @@
-import type { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { PiHarness } from 'agents/harness/pi'
 import { ROOT_SESSION } from 'agents/harness/pi'
-import type { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Array, Data, Effect, Option, Result, Schema, Semaphore } from 'effect'
 
 import { CommandId, SessionId } from '@/core/feature/pi/model'
@@ -26,11 +24,9 @@ const validateCommandId = (operationId: string): Effect.Effect<CommandId, Extern
 
 class PendingPiWork extends Data.TaggedError('PendingPiWork')<{ message: string }> {}
 
-type SandboxRequirements = DurableObjectState | RuntimeContext
-
 interface HarnessOptions {
   harness: PiHarness
-  initialize: (runId: RunId) => Effect.Effect<void, unknown, SandboxRequirements>
+  initialize: (runId: RunId) => Effect.Effect<void, unknown>
   modelId: string
 }
 
@@ -84,12 +80,9 @@ const completeSession = (harness: PiHarness, modelId: string): Effect.Effect<Ses
   })
 
 // Native PiHarness operations share one receipt contract across workspace backends.
-export const makeHarnessSandbox = (
-  options: HarnessOptions,
-): Effect.Effect<Sandbox, never, SandboxRequirements | Store> =>
+export const makeHarnessSandbox = (options: HarnessOptions): Effect.Effect<Sandbox, never, Store> =>
   Effect.gen(function* () {
     const store = yield* Store
-    const context = yield* Effect.context<SandboxRequirements>()
     const lock = yield* Semaphore.make(sessionLockPermits)
     return PiSandbox.of({
       complete: () => lock.withPermit(completeSession(options.harness, options.modelId)),
@@ -103,8 +96,6 @@ export const makeHarnessSandbox = (
               .pipe(Effect.mapError((cause) => new ExternalError({ cause, kind: 'storage', operation: 'read Pi run' })))
             return session(options.modelId, run.status === 'completed' ? 'completed' : 'active')
           }).pipe(
-            // SDK callbacks re-enter the activation-owned context without rebuilding its Layer.
-            Effect.provideContext(context),
             Effect.mapError(
               (cause) => new ExternalError({ cause, kind: 'service', operation: 'initialize Pi resource' }),
             ),

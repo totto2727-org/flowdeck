@@ -1,5 +1,5 @@
 import { AI } from '@alchemy.run/cloudflare/Workers'
-import type { RuntimeContext } from 'alchemy/RuntimeContext'
+import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 
 /** Explicitly supported native text models share prompt input and nonstream text output. */
@@ -23,18 +23,16 @@ const decodeTextOutput = Schema.decodeUnknownEffect(TextOutput)
 /** Acquire this once at the runtime root, with Alchemy's official AIBinding Layer. */
 export const makeWorkersAiText = Effect.gen(function* () {
   const client = yield* AI()
-  const context = yield* Effect.context<RuntimeContext>()
+  const runtime = yield* RuntimeContext
 
   const generate = Effect.fn('WorkersAiText.generate')(function* (
     input: WorkersAiTextInput,
     model: WorkersAiTextModel = workersAiTextModel,
   ) {
-    /*
-     * Alchemy's native run method declares a runtime-context requirement. Capture it
-     * at construction so a Machine invoke cannot select a different caller runtime.
-     * This is only SDK context closure, not a second binding or inference executor.
-     */
-    const output = yield* client.run(model, { ...input, stream: false }).pipe(Effect.provideContext(context))
+    const output = yield* client.run(model, { ...input, stream: false }).pipe(
+      // oxlint-disable-next-line rules/no-effect-provide -- Alchemy native inference requires the binding's runtime, not the invoking Machine's context.
+      Effect.provideService(RuntimeContext, runtime),
+    )
     const text = yield* decodeTextOutput(output)
     return Predicate.isString(text) ? text : text.response
   })

@@ -54,4 +54,9 @@ export const ApiRoutes = HttpRouter.addAll([
   HttpRouter.route('POST', '/api/runs', createRun),
   HttpRouter.route('GET', '/api/runs/:runId', getRun),
   HttpRouter.route('POST', '/api/runs/:runId/resume', resumeRun),
-]).pipe(Layer.provide(apiMiddleware), HttpRouter.provideRequest(RunCreationBodyBudget))
+]).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- The Control router registers failure interception around its routes.
+  Layer.provide(apiMiddleware),
+  // oxlint-disable-next-line rules/no-effect-provide -- HTTP body readers get the shared ingress budget from the Control router's request context.
+  HttpRouter.provideRequest(RunCreationBodyBudget),
+)

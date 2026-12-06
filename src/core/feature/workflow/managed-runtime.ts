@@ -127,7 +127,7 @@ const runCommand = <State, NativeError, Output, InvokeServices>(
       makeCheckpoint(runId, storageFailure, refReady),
     )
     const opening = canonical.status === 'pending' ? program.start(state) : program.resume(state)
-    // Native start and resume capture these services for invokes in the current command Scope.
+    // oxlint-disable-next-line rules/no-effect-provide -- The native Machine captures its invoke services and checkpoint when this command opens it.
     const ref = yield* opening.pipe(Effect.provideContext(services), Effect.mapError(program.mapError))
     yield* Deferred.succeed(refReady, (drafts) => ref.state.pipe(Effect.flatMap((next) => persist(next, drafts))))
     if (operation === 'resume') {
@@ -159,7 +159,7 @@ const executor = <State, NativeError, Output, InvokeServices>(
         return yield* runCommand(program, { canonical, operation, persist: write, runId, state })
       }),
     ).pipe(
-      // Lazy native invokes share one volatile resource scope until boundary ACK and teardown.
+      // oxlint-disable-next-line rules/no-effect-provide -- Each command owns one resource scope shared by invokes until its Machine stops and the boundary commit is acknowledged.
       Effect.provide(ResourceStore.layer),
       Effect.catchDefect((cause) =>
         Effect.fail(new ExternalError({ cause, kind: 'service', operation: 'execute native machine' })),

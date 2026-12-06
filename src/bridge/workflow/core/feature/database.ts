@@ -2,9 +2,7 @@ import { QueryDatabase } from '@alchemy.run/cloudflare/D1'
 import { Effect, Layer } from 'effect'
 
 import { D1Client } from '@/core/feature/d1/client'
-import { AlchemyQueryExecutorLive } from '@/core/feature/d1/reylo'
-import { D1StoreLive } from '@/core/feature/workflow/services/d1-store'
-import { DatabaseQueriesLive } from '@/core/feature/workflow/services/database-queries'
+import { AlchemyD1StoreLive } from '@/core/feature/workflow/services/d1-store'
 import { Database } from '@/core/worker/database'
 
 const WorkflowDatabaseLive = Layer.effect(
@@ -14,8 +12,7 @@ const WorkflowDatabaseLive = Layer.effect(
   }),
 )
 
-export const WorkflowStoreLive = D1StoreLive.pipe(
-  Layer.provide(DatabaseQueriesLive),
-  Layer.provide(AlchemyQueryExecutorLive),
+export const WorkflowStoreLive = AlchemyD1StoreLive.pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- The integration Worker binds the shared persistence graph to its D1 resource.
   Layer.provide(WorkflowDatabaseLive),
 )

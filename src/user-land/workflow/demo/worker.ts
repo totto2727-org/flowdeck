@@ -43,5 +43,6 @@ export default DemoWorkflow.make(
     main: import.meta.url,
     workersDev: { enabled: false, previewsEnabled: false },
   },
+  // oxlint-disable-next-line rules/no-effect-provide -- The Demo Worker acquires Crypto once when registering its RPC handlers.
   entry.pipe(Effect.provide(SecureRandom.layerWebCrypto)),
 )

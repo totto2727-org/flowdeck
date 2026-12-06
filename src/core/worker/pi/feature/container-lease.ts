@@ -1,6 +1,6 @@
 import { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import type { Lifecycle } from 'agents/lifecycle'
-import type { RuntimeContext } from 'alchemy/RuntimeContext'
+import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Clock, Duration, Effect, Option, Predicate, Schema } from 'effect'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
@@ -32,7 +32,7 @@ const sandboxIO = <A>(evaluate: () => Promise<A>): Effect.Effect<A, ExternalErro
 export const makeContainerLease = Effect.gen(function* () {
   const state = yield* DurableObjectState
   const store = yield* Store
-  const context = yield* Effect.context<DurableObjectState | RuntimeContext>()
+  const runtime = yield* RuntimeContext
 
   const renew = Effect.fn('flowdeck.renewContainerLease')(function* (host: ContainerHost) {
     const active = yield* state.storage.get(activeRunKey)
@@ -64,7 +64,11 @@ export const makeContainerLease = Effect.gen(function* () {
   return {
     initialize,
     renew: async (host: ContainerHost) => {
-      const renewal = renew(host).pipe(Effect.provideContext(context), Effect.map(Option.getOrUndefined))
+      const renewal = renew(host).pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The native lifecycle callback runs outside Effect but lease storage belongs to this DO runtime.
+        Effect.provideService(RuntimeContext, runtime),
+        Effect.map(Option.getOrUndefined),
+      )
       // oxlint-disable-next-line rules/no-effect-runtime-run -- Native SDK callbacks reuse the existing activation context when called from outside Effect.
       return Effect.runPromise(renewal)
     },

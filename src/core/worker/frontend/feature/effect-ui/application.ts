@@ -74,7 +74,7 @@ const fetchAsset = readAsset.pipe(Effect.matchEffect({ onFailure: () => assetFai
 
 const denyAssetHtml = Effect.succeed(assetNotFound)
 const admissionMiddleware = HttpRouter.middleware<{ provides: ControlApi }>()(
-  // Native admission and private bindings belong to the current Worker request, not the router build.
+  // oxlint-disable-next-line rules/no-effect-provide -- The middleware installs admission and private bindings per Worker request, never at router build time.
   (app) => authorizeFrontend(app).pipe(Effect.provide(FrontendRequestLayer)),
   { global: true },
 )
@@ -86,7 +86,10 @@ const routes = Layer.merge(
     HttpRouter.route('GET', '/*', fetchAsset),
     HttpRouter.route('HEAD', '/*', fetchAsset),
   ]),
-).pipe(Layer.provide(admissionMiddleware))
+).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- The frontend router registers admission across dashboard and asset routes.
+  Layer.provide(admissionMiddleware),
+)
 
 /** Construct the router once; every request resolves its own admission and private service bindings. */
 export const makeFrontend = HttpRouter.toHttpEffect(routes).pipe(Effect.map((fetch) => ({ fetch })))

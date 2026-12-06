@@ -9,6 +9,7 @@ import { forwardDevelopmentRun } from './forward-run.ts'
 import { DevelopmentRunLive } from './run.ts'
 
 const services = Layer.mergeAll(DevelopmentRunLive, SecureRandom.layerWebCrypto)
+// oxlint-disable-next-line rules/no-effect-provide -- This Worker initializes the fixed run binding and Crypto before it exposes RPC handlers.
 const entry = forwardDevelopmentRun.pipe(Effect.provide(services))
 
 // oxlint-disable-next-line import/no-default-export -- Alchemy consumes the default workflow Worker entry for this bundle.
