@@ -54,6 +54,8 @@ mkdir -p tmp/local-observation
 "$F" fmt --check "$p"
 "$F" check "$p" --strict-tags
 "$F" lint "$p"
+"$F" verify "$p" --engine bmc --depth 8 --property SnapshotFirst --deadlock error
+"$F" verify "$p" --engine bmc --depth 8 --property TerminalSuffix --deadlock error
 "$F" verify "$p" --engine explicit --depth 48 --deadlock error > tmp/local-observation/proof.json
 export FLOWDECK_OBSERVATION_PROOF=tmp/local-observation/proof.json
 cargo test --locked --test local_run_observation_conformance -- --ignored
@@ -61,4 +63,4 @@ cargo test --locked --test local_run_observation_conformance -- --ignored
 
 To export a native run, set `FLOWDECK_OBSERVATION_OUTPUT` to a **new file** before the test. To verify another implementation's JSON, set `FLOWDECK_OBSERVATION_INPUT` to its transcript instead. Input mode checks all witness names and observations without starting `WorkflowService`. As a negative control, replace the last view of `ReversedFinishOrder` with `["history",[4,1]]`, or change the `archive` leave publication's detail position to 8. Either transcript must fail.
 
-At this revision explicit exploration closed at depth 31 with 331 states, no verifier warnings, and eight witnessed goals. The Rust adapter replayed all eight. The history fixture limits terminal attempts to three and the ring to two slots. The stream fixture bounds notifications at ten; it tests one loss window, not arbitrary receiver schedules. Idle steps allow quiescence and do not prove liveness. This does not cover simultaneous successful drivers, active-step failure causes, repeated-node traces, channel closure, sequence saturation, restart, clock corrections, SSE framing, or a full L05 reimplementation.
+The targeted bounded safety checks for `SnapshotFirst` and `TerminalSuffix` both pass through depth 8. Reachability is checked separately by explicit exploration; the all-goal BMC run did not finish within its deeper time budget. At this revision explicit exploration closed at depth 31 with 331 states, no verifier warnings, and eight witnessed goals. The Rust adapter replayed all eight. The history fixture limits terminal attempts to three and the ring to two slots. The stream fixture bounds notifications at ten; it tests one loss window, not arbitrary receiver schedules. Idle steps allow quiescence and do not prove liveness. This does not cover simultaneous successful drivers, active-step failure causes, repeated-node traces, channel closure, sequence saturation, restart, clock corrections, SSE framing, or a full L05 reimplementation.
