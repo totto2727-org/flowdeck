@@ -2,7 +2,7 @@
 
 Use this check when you change the workflow `Store.commit` protocol. The [FSL model](durable-workflow-commit.fsl) covers one existing run and two callers. A fresh commit advances the revision once and publishes the snapshot, event batch, and receipt together. The same encoded command returns the original acknowledgement (ACK), even if another commit advances the revision before the read. A rejected batch leaves the durable rows unchanged.
 
-For the whole-project boundary, including the separate local cockpit, see the [reimplementation contract](system-boundary.md) and [coverage inventory](system-coverage.md). For the executable browser and private Control contract, see [public admission and run lifecycle](public-control.md). For the retained Rust service, see [local scheduler admission and overlap](local-scheduler.md). None of these models specifies the whole project.
+For the whole-project boundary, including the separate local cockpit, see the [reimplementation contract](system-boundary.md) and [coverage inventory](system-coverage.md). For the executable browser and private Control contract, see [public admission and run lifecycle](public-control.md). For the retained Rust service, see [local scheduler admission and overlap](local-scheduler.md) and [run event and history observations](local-run-observation.md). None of these models specifies the whole project.
 
 ## Run the model and replay its witnesses
 
