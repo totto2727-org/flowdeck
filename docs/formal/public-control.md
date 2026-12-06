@@ -1,6 +1,6 @@
 # Public admission and run lifecycle
 
-A replacement can implement and compare the Cloudflare browser admission decision and a single-run Control lifecycle with this contract. It covers all three installed workflow/version pairs. It does not specify the whole Cloudflare application or the separate retained local cockpit. Use the [system boundary](system-boundary.md) to decide whether a difference belongs to this contract.
+A replacement can implement and compare the Cloudflare browser admission decision and a single-run Control lifecycle with this contract. It covers all three installed workflow/version pairs. It does not specify the whole Cloudflare application on its own. Use the [system boundary](system-boundary.md) to decide whether a difference belongs to this contract.
 
 ## Browser boundary
 
@@ -99,4 +99,4 @@ Inspect the proofs: require no lint findings or verifier warnings, BMC `verified
 
 ## What this evidence does not establish
 
-The recorder uses the shipped frontend and Control request handlers, real registration, both workflow machines, and a migrated workerd D1 through the native Store. It opens fresh Stores but does not replace a whole running Cloudflare deployment. It injects Access outcomes, assets, randomness for creation, Pi receipts and binding/storage faults. The in-process service wiring does not exercise a real remote Access policy, native RPC transport, Container, model, DNS or credentials. Browser rendering semantics, all native snapshot fields, malformed inputs beyond the listed classes, multi-run races, all Pi recovery points and arbitrary D1 failures still require separate rules and vectors. These results do not verify the optional backends, deployment graph, cluster storage or local cockpit. See the [remaining work by boundary](system-coverage.md#assessment-at-the-pinned-revision).
+The recorder uses the shipped frontend and Control request handlers, real registration, both workflow machines, and a migrated workerd D1 through the native Store. It opens fresh Stores but does not replace a whole running Cloudflare deployment. It injects Access outcomes, assets, randomness for creation, Pi receipts and binding/storage faults. The in-process service wiring does not exercise a real remote Access policy, native RPC transport, Container, model, DNS or credentials. Browser rendering semantics, all native snapshot fields, malformed inputs beyond the listed classes, multi-run races, all Pi recovery points and arbitrary D1 failures still require separate rules and vectors. These results do not verify the optional backends, deployment graph, or cluster storage (each has its own specification). See the [remaining work by boundary](system-coverage.md#assessment-at-the-pinned-revision).
