@@ -1,5 +1,5 @@
+import type { PreparedStatement } from '@alchemy.run/cloudflare/D1'
 import type { ParamsArg, StandardQueryV1 } from '@totto2727/reylo'
-import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
 import { Context, Effect, Layer } from 'effect'
 
 import { makeD1Queries } from '@/core/feature/d1/reylo'

@@ -1,10 +1,10 @@
-import { live } from '@effect/vitest'
-import { Machine } from '@typeonce/effect-machine'
-import { AIBinding, WorkerEnvironment, WorkersAIError } from 'alchemy/Cloudflare/Workers'
-import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
+import { AIBinding, WorkerEnvironment, WorkersAIError } from '@alchemy.run/cloudflare/Workers'
+import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
 import { RuntimeContext } from 'alchemy/RuntimeContext'
-import { Context, Data, Deferred, Effect, Exit, Fiber, Schema } from 'effect'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
+import { Context, Data, Deferred, Effect, Exit, Fiber, Layer, Schema } from 'effect'
+import type { Scope } from 'effect'
 
 import { makeWorkersAiText, WorkersAiText, WorkersAiTextModelSchema, workersAiTextModel } from './workers-ai-text.ts'
 
@@ -14,19 +14,24 @@ type Review = (text: string) => void
 const ReviewObserver = Context.Service<Review>('flowdeck/test/ReviewObserver')
 class InferenceFailure extends Data.TaggedError('InferenceFailure')<{ message: string }> {}
 
-const makeText = (run: Inference): Effect.Effect<WorkersAiText['Service']> => {
-  const runtime = makeWorkerRuntimeContext('synthetic-ai')
-  return makeWorkersAiText.pipe(
-    Effect.provide(AIBinding),
-    Effect.provideService(WorkerEnvironment, { AI: { run } }),
-    Effect.provideService(RuntimeContext, runtime),
+const nativeRuntime = (name: string, run: Inference): Layer.Layer<WorkerEnvironment | RuntimeContext> =>
+  Layer.merge(
+    Layer.succeed(WorkerEnvironment, { AI: { run } }),
+    Layer.succeed(RuntimeContext, makeWorkerRuntimeContext(name)),
   )
+
+const makeText = (run: Inference): Effect.Effect<WorkersAiText['Service']> => {
+  // oxlint-disable-next-line rules/no-effect-provide -- Assemble the native AI binding against this scenario's synthetic Worker environment.
+  const binding = AIBinding.pipe(Layer.provideMerge(nativeRuntime('synthetic-ai', run)))
+  // oxlint-disable-next-line rules/no-effect-provide -- The text adapter must capture the synthetic Worker runtime before it exposes its plain operations.
+  return Effect.provide(makeWorkersAiText, binding)
 }
 
 const states = Machine.state({
   states: {
     completed: { type: 'final' },
     failed: { type: 'final' },
+    // oxlint-disable-next-line rules/no-empty-object -- Inference starts from a leaf with no state data; only the next review state stores text.
     generate: {},
     review: Schema.TaggedStruct('review', { text: Schema.String }),
   },
@@ -43,14 +48,12 @@ const machine = Machine.make({
         notify(text)
       }),
   },
-  events: Machine.events({}),
+  events: Machine.eventsFromSchemas(),
   id: 'workers-ai-text-test',
   root: states,
 }).handle({
   initial: { target: 'generate' },
   states: {
-    completed: {},
-    failed: {},
     generate: {
       invoke: {
         onDone: { data: ({ output }) => ({ text: output }), target: 'review' },
@@ -63,18 +66,23 @@ const machine = Machine.make({
 })
 
 const stoppedText: WorkersAiText['Service'] = { generate: () => Effect.never }
+const withMachineRuntime = <A, E>(
+  operation: Effect.Effect<A, E, WorkersAiText | Scope.Scope | Context.Service.Identifier<typeof ReviewObserver>>,
+  text: WorkersAiText['Service'],
+  review: Review,
+): Effect.Effect<A, E> => {
+  const invokes = Layer.merge(Layer.succeed(WorkersAiText, text), Layer.succeed(ReviewObserver, review))
+  // oxlint-disable-next-line rules/no-effect-provide -- Model independently scoped start, interrupted snapshot, and resume runs with distinct inference and observation services.
+  return Effect.scoped(Effect.provide(operation, invokes))
+}
+
 const runMachine = Effect.fn(function* (text: WorkersAiText['Service'], review: Review) {
   const run = Effect.gen(function* () {
-    const ref = yield* Machine.start(machine)
+    const ref = yield* LocalMachine.start(machine)
     yield* ref.join
     return yield* ref.state
   })
-  return yield* run.pipe(
-    Effect.scoped,
-    Effect.provideService(WorkersAiText, text),
-    Effect.provideService(ReviewObserver, review),
-    Effect.timeout('2 seconds'),
-  )
+  return yield* withMachineRuntime(run, text, review).pipe(Effect.timeout('2 seconds'))
 })
 
 describe('workers AI model selection', () => {
@@ -136,13 +144,9 @@ describe('workers AI failure handling and runtime capture', () => {
     Effect.gen(function* () {
       const text = yield* makeText(vi.fn<Inference>().mockResolvedValue({ response: 'original' }))
       const unexpected = vi.fn<Inference>().mockResolvedValue({ response: 'replacement' })
-      const runtime = makeWorkerRuntimeContext('replacement')
-      const result = yield* text
-        .generate({ prompt: 'Write' })
-        .pipe(
-          Effect.provideService(WorkerEnvironment, { AI: { run: unexpected } }),
-          Effect.provideService(RuntimeContext, runtime),
-        )
+      const generate = text.generate({ prompt: 'Write' })
+      // oxlint-disable-next-line rules/no-effect-provide -- An incompatible caller Worker environment must not replace the native binding previously captured by the service.
+      const result = yield* Effect.provide(generate, nativeRuntime('replacement', unexpected))
       expect(result).toBe('original')
       expect(unexpected).not.toHaveBeenCalled()
     }),
@@ -191,25 +195,16 @@ describe('machine invocation of workers AI', () => {
 
   live('ordinary Machine.resume reacquires a new text service and progresses from the saved invoke state', () =>
     Effect.gen(function* () {
-      const snapshot = yield* Machine.start(machine).pipe(
-        Effect.flatMap((ref) => ref.state),
-        Effect.scoped,
-        Effect.provideService(WorkersAiText, stoppedText),
-        Effect.provideService(ReviewObserver, vi.fn<Review>()),
-      )
+      const initialState = LocalMachine.start(machine).pipe(Effect.flatMap((ref) => ref.state))
+      const snapshot = yield* withMachineRuntime(initialState, stoppedText, vi.fn<Review>())
       const text = yield* makeText(vi.fn<Inference>().mockResolvedValue({ response: 'resumed' }))
       const review = vi.fn<Review>()
       const resume = Effect.gen(function* () {
-        const ref = yield* Machine.resume(machine, snapshot)
+        const ref = yield* LocalMachine.resume(machine, snapshot)
         yield* ref.join
         return yield* ref.state
       })
-      const state = yield* resume.pipe(
-        Effect.scoped,
-        Effect.provideService(WorkersAiText, text),
-        Effect.provideService(ReviewObserver, review),
-        Effect.timeout('2 seconds'),
-      )
+      const state = yield* withMachineRuntime(resume, text, review).pipe(Effect.timeout('2 seconds'))
       expect(states.matches(state, 'completed')).toBe(true)
       expect(review).toHaveBeenCalledExactlyOnceWith('resumed')
     }),

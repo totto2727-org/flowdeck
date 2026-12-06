@@ -1,7 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { Array, Effect, Layer, Ref } from 'effect'
-import { expect, vi } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import type { Run } from '@/core/feature/workflow/domain/model'
 import { LifecycleHook } from '@/core/feature/workflow/lifecycle'
@@ -39,8 +38,13 @@ const executorWithHooks = (
   store: StoreService,
   hook: typeof LifecycleHook.Service,
 ): Effect.Effect<Effect.Success<typeof makeDemoExecutor>> => {
-  const services = Layer.mergeAll(Layer.succeed(Store, store), BrowserCrypto.layer, Layer.succeed(LifecycleHook, hook))
-  return makeDemoExecutor.pipe(Effect.provide(services))
+  const services = Layer.mergeAll(
+    Layer.succeed(Store, store),
+    SecureRandom.layerWebCrypto,
+    Layer.succeed(LifecycleHook, hook),
+  )
+  // oxlint-disable-next-line rules/no-effect-provide -- Install the scenario’s lifecycle observer and real D1 persistence at the executor boundary.
+  return Effect.provide(makeDemoExecutor, services)
 }
 
 live('observes lifecycle hooks only after the matching snapshot and complete event batch are readable in D1', () =>

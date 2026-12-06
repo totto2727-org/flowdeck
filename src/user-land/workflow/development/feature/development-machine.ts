@@ -3,6 +3,7 @@ import { Effect, Match, Predicate, Schema } from 'effect'
 
 import { PiExecutionFields, PiNodeEffects, piExecutionData, piNodeEvent } from '@/core/feature/pi/node'
 import type { PiExecution, PiResult } from '@/core/feature/pi/node'
+import { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 import { ResumeEvent, WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import type { EventDraft } from '@/core/feature/workflow/managed-runtime'
 
@@ -10,25 +11,26 @@ import { DevelopmentCreateRun, DevelopmentTask, DevelopmentWorkflowVersion, Publ
 
 const executionState = { fields: PiExecutionFields }
 const resultState = { fields: { ...PiExecutionFields, result: Schema.String } }
-const taskAnnotations = (title: string): Readonly<{ description: 'task'; title: string }> =>
-  // Preserve the annotation order exposed by the native manifest.
-  ({ title, description: 'task' })
+const taskAnnotations = (title: string): Readonly<{ description: 'task'; title: string }> => ({
+  description: 'task',
+  title,
+})
 
 export const DevelopmentStates = Machine.state({
-  // These fields define the stored native root snapshot order.
+  // oxlint-disable-next-line eslint/sort-keys -- Keep the native root snapshot bytes inside D1 commit receipts.
   fields: {
     version: DevelopmentWorkflowVersion,
     runtime: Schema.Literal('pi-harness'),
     repository: PublicRepository,
     task: DevelopmentTask,
   },
-  // The native graph iterates states in declaration order.
+  // oxlint-disable-next-line eslint/sort-keys -- The native Machine uses declaration order for projected graph nodes and active snapshot states.
   states: {
     implement: {
       annotations: taskAnnotations('Implement task'),
-      // Preserve the native implementation transition order.
+      // oxlint-disable-next-line eslint/sort-keys -- Native Machine orders implementation states and transitions by declaration.
       states: {
-        allocate: {},
+        allocate: { type: 'active' },
         intent: executionState,
         awaiting: executionState,
         polling: executionState,
@@ -37,9 +39,9 @@ export const DevelopmentStates = Machine.state({
     },
     verify: {
       annotations: taskAnnotations('Verify and fix'),
-      // Preserve the native verification transition order.
+      // oxlint-disable-next-line eslint/sort-keys -- Native Machine orders verification states and transitions by declaration.
       states: {
-        allocate: {},
+        allocate: { type: 'active' },
         intent: executionState,
         awaiting: executionState,
         polling: executionState,
@@ -48,7 +50,7 @@ export const DevelopmentStates = Machine.state({
     },
     completed: { ...resultState, type: 'final' },
     failed: {
-      // Preserve the stored terminal failure field order.
+      // oxlint-disable-next-line eslint/sort-keys -- Keep the native terminal snapshot bytes inside D1 commit receipts.
       fields: { ...PiExecutionFields, nodeId: Schema.Literals(['implement', 'verify']), message: Schema.String },
     },
   },
@@ -69,9 +71,11 @@ const failedState = (
   state: PiExecution,
   nodeId: DevelopmentNode,
   message: string,
-): PiExecution & Readonly<{ message: string; nodeId: DevelopmentNode }> =>
-  // Preserve the order of fields in the native failure state.
-  ({ ...piExecutionData(state), nodeId, message })
+): PiExecution & Readonly<{ message: string; nodeId: DevelopmentNode }> => ({
+  ...piExecutionData(state),
+  message,
+  nodeId,
+})
 
 const pi = {
   accept: (result: PiResult) =>
@@ -94,8 +98,15 @@ const pi = {
       const checkpoint = yield* WorkflowCheckpoint
       const effects = yield* PiNodeEffects
       yield* checkpoint.checkpoint([
-        ...(input.nodeId === 'implement' ? [{ payload: {}, type: 'run.started' } satisfies EventDraft] : []),
-        piNodeEvent({ execution: input.execution, nodeId: input.nodeId, type: 'node.started' }),
+        ...(input.nodeId === 'implement'
+          ? [{ payload: emptyEventPayload, type: 'run.started' } satisfies EventDraft]
+          : []),
+        piNodeEvent({
+          execution: input.execution,
+          nodeId: input.nodeId,
+          payload: emptyEventPayload,
+          type: 'node.started',
+        }),
       ])
       return yield* effects.submit(input)
     }),
@@ -105,34 +116,6 @@ const pi = {
  * The shared Pi effects contain no transition dispatcher or independent PiPhase. */
 // oxlint-disable-next-line eslint/no-redeclare -- Keep the machine and its inferred type paired for callers.
 export const DevelopmentMachine = Machine.make({
-  // Keep native branch definitions in workflow execution order.
-  branches: {
-    implementationSubmission: {
-      awaiting: { target: 'implement.awaiting' },
-      failed: { target: 'failed' },
-    },
-    // The native manifest enumerates implementation receipt alternatives in this order.
-    implementationReceipt: {
-      running: { target: 'implement.awaiting' },
-      'implementation complete': { target: 'implement.accepted' },
-      failed: { target: 'failed' },
-    },
-    implementationAcceptance: { 'implementation complete': { target: 'verify' } },
-    verificationSubmission: {
-      awaiting: { target: 'verify.awaiting' },
-      failed: { target: 'failed' },
-    },
-    // The native manifest enumerates verification receipt alternatives in this order.
-    verificationReceipt: {
-      running: { target: 'verify.awaiting' },
-      completed: { target: 'verify.completing' },
-      failed: { target: 'failed' },
-    },
-    completion: {
-      completed: { target: 'completed' },
-      failed: { target: 'failed' },
-    },
-  },
   effects: {
     accept: pi.accept,
     allocate: pi.allocate,
@@ -146,102 +129,108 @@ export const DevelopmentMachine = Machine.make({
   root: DevelopmentStates,
 }).handle({
   initial: { target: 'implement' },
-  // Match the field order of the persisted development root state.
   root: ({ input }) => ({
-    version: input.version,
-    runtime: 'pi-harness',
     repository: input.repository,
+    runtime: 'pi-harness',
     task: input.task,
+    version: input.version,
   }),
-  // Keep handlers aligned with the native state order in the graph.
   states: {
     implement: {
       initial: { target: 'implement.allocate' },
-      // Keep the order of native implementation handlers.
       states: {
+        accepted: {
+          invoke: {
+            input: ({ state }) => state,
+            onDone: { target: 'verify' },
+            src: 'accept',
+          },
+        },
         allocate: { invoke: { onDone: { data: ({ output }) => output, target: 'implement.intent' }, src: 'allocate' } },
+        awaiting: { on: { Resume: { data: ({ state }) => piExecutionData(state), target: 'implement.polling' } } },
         intent: {
           invoke: {
             input: ({ state, root }) => ({ execution: state, nodeId: 'implement', prompt: implementationPrompt(root) }),
             onDone: {
-              branches: 'implementationSubmission',
+              branches: [{ target: 'implement.awaiting' }, { target: 'failed' }],
               resolve: ({ state, output, select }) =>
                 isFailed(output)
-                  ? select.failed({ data: failedState(state, 'implement', output.message) })
-                  : select.awaiting({ data: piExecutionData(state) }),
+                  ? select.target('failed', { data: failedState(state, 'implement', output.message) })
+                  : select.target('implement.awaiting', { data: piExecutionData(state) }),
             },
             src: 'submit',
           },
         },
-        awaiting: { on: { Resume: { data: ({ state }) => piExecutionData(state), target: 'implement.polling' } } },
         polling: {
           invoke: {
             input: ({ state }) => state,
             onDone: {
-              branches: 'implementationReceipt',
+              branches: [{ target: 'implement.awaiting' }, { target: 'implement.accepted' }, { target: 'failed' }],
               resolve: ({ state, output, select }) => {
                 const execution = piExecutionData(state)
                 return Match.value(output).pipe(
                   Match.tagsExhaustive({
-                    Completed: ({ result }) => select['implementation complete']({ data: { ...execution, result } }),
+                    Completed: ({ result }) => select.target('implement.accepted', { data: { ...execution, result } }),
                     Failed: ({ message }) => {
                       const data = failedState(state, 'implement', message)
-                      return select.failed({ data })
+                      return select.target('failed', { data })
                     },
-                    Waiting: () => select.running({ data: execution }),
+                    Waiting: () => select.target('implement.awaiting', { data: execution }),
                   }),
                 )
               },
             },
             src: 'poll',
-          },
-        },
-        accepted: {
-          invoke: {
-            input: ({ state }) => state,
-            onDone: {
-              branches: 'implementationAcceptance',
-              resolve: ({ select }) => select['implementation complete'](),
-            },
-            src: 'accept',
           },
         },
       },
     },
     verify: {
       initial: { target: 'verify.allocate' },
-      // Keep the order of native verification handlers.
       states: {
         allocate: { invoke: { onDone: { data: ({ output }) => output, target: 'verify.intent' }, src: 'allocate' } },
+        awaiting: { on: { Resume: { data: ({ state }) => piExecutionData(state), target: 'verify.polling' } } },
+        completing: {
+          invoke: {
+            input: ({ state }) => state,
+            onDone: {
+              branches: [{ target: 'completed' }, { target: 'failed' }],
+              resolve: ({ state, output, select }) =>
+                isFailed(output)
+                  ? select.target('failed', { data: failedState(state, 'verify', output.message) })
+                  : select.target('completed', { data: { ...piExecutionData(state), result: state.result } }),
+            },
+            src: 'complete',
+          },
+        },
         intent: {
           invoke: {
             input: ({ state }) => ({ execution: state, nodeId: 'verify', prompt: verificationPrompt }),
             onDone: {
-              branches: 'verificationSubmission',
+              branches: [{ target: 'verify.awaiting' }, { target: 'failed' }],
               resolve: ({ state, output, select }) =>
                 isFailed(output)
-                  ? select.failed({ data: failedState(state, 'verify', output.message) })
-                  : select.awaiting({ data: piExecutionData(state) }),
+                  ? select.target('failed', { data: failedState(state, 'verify', output.message) })
+                  : select.target('verify.awaiting', { data: piExecutionData(state) }),
             },
             src: 'submit',
           },
         },
-        awaiting: { on: { Resume: { data: ({ state }) => piExecutionData(state), target: 'verify.polling' } } },
         polling: {
           invoke: {
             input: ({ state }) => state,
             onDone: {
-              branches: 'verificationReceipt',
+              branches: [{ target: 'verify.awaiting' }, { target: 'verify.completing' }, { target: 'failed' }],
               resolve: ({ state, output, select }) => {
                 const execution = piExecutionData(state)
                 return Match.value(output).pipe(
                   Match.tagsExhaustive({
-                    Completed: ({ result }) => select.completed({ data: { ...execution, result } }),
+                    Completed: ({ result }) => select.target('verify.completing', { data: { ...execution, result } }),
                     Failed: ({ message }) => {
                       const data = failedState(state, 'verify', message)
-                      return select.failed({ data })
+                      return select.target('failed', { data })
                     },
-                    Waiting: () => select.running({ data: execution }),
+                    Waiting: () => select.target('verify.awaiting', { data: execution }),
                   }),
                 )
               },
@@ -249,23 +238,8 @@ export const DevelopmentMachine = Machine.make({
             src: 'poll',
           },
         },
-        completing: {
-          invoke: {
-            input: ({ state }) => state,
-            onDone: {
-              branches: 'completion',
-              resolve: ({ state, output, select }) =>
-                isFailed(output)
-                  ? select.failed({ data: failedState(state, 'verify', output.message) })
-                  : select.completed({ data: { ...piExecutionData(state), result: state.result } }),
-            },
-            src: 'complete',
-          },
-        },
       },
     },
-    completed: {},
-    failed: {},
   },
 })
 

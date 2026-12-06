@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
-import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
+import type { PreparedStatement } from '@alchemy.run/cloudflare/D1'
+import { expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { Data, Effect, Exit, Fiber, Layer } from 'effect'
-import { expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeD1Batch } from '@/core/feature/d1/batch'
 import { D1Client } from '@/core/feature/d1/client'
@@ -27,7 +26,8 @@ live('executes already prepared statements without preparing inside batch', () =
     const prepare = vi.fn<typeof D1Client.Service.prepare>(() => {
       throw new AdapterFixtureError({ message: 'Preparation must happen before batch' })
     })
-    const batch = yield* makeD1Batch.pipe(Effect.provideService(D1Client, { ...client, prepare }))
+    // oxlint-disable-next-line rules/no-effect-provide -- This native D1 batch test instruments the client to reject any late preparation.
+    const batch = yield* Effect.provideService(makeD1Batch, D1Client, { ...client, prepare })
     yield* batch([prepared])
     expect(prepare).not.toHaveBeenCalled()
     const read = fixture.database.prepare('SELECT name FROM workflows WHERE workflow_id = ?').bind('prepared')

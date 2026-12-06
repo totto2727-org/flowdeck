@@ -1,7 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Array, Effect } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { openD1WorkflowTestDatabase } from './integration/d1-workflow-database.fixture.ts'
 
@@ -94,7 +93,7 @@ describe('generated D1 schema Cluster constraints', () => {
       const database = yield* schemaDatabase
       yield* expectRejection(
         database,
-        "INSERT INTO cluster_machine_checkpoints VALUES ('default', 1, 'machine', 'entity', 'id', '1', '1', 'invalid')",
+        "INSERT INTO cluster_machine_checkpoints (shard_group, shard_id, entity_type, entity_id, definition_id, version, origin_json, snapshot_json, revision, status_json) VALUES ('default', 1, 'machine', 'entity', 'id', '1', '{\"_tag\":\"Timers\"}', 'invalid', 1, '{\"_tag\":\"Active\",\"invocations\":{}}')",
         'CHECK constraint failed: json_valid(snapshot_json)',
       )
     }),

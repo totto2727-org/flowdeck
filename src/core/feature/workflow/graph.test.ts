@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
-import { Machine } from '@typeonce/effect-machine'
+import { describe, expect, live, test, vi } from '@effect/vitest'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
 import { Effect } from 'effect'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { allocationGraph, alternativeGraph, executableGraph, resume } from './graph-machine.fixture.ts'
 import { projectMachineGraph } from './graph.ts'
@@ -12,6 +11,7 @@ describe('executable native Machine graph', () => {
       const execute = vi.fn<(phase: string) => void>()
       const native = yield* executableGraph(execute)
       const graph = projectMachineGraph({
+        edgeLabels: { 'implement-verify': 'implementation complete' },
         graphId: 'executable-graph-1',
         nodes: Machine.stateNodes(native),
         transitions: Machine.transitionDefinitions(native),
@@ -25,7 +25,7 @@ describe('executable native Machine graph', () => {
         { edgeId: 'implement-verify', label: 'implementation complete', source: 'implement', target: 'verify' },
       ])
       yield* Effect.gen(function* () {
-        const ref = yield* Machine.start(native)
+        const ref = yield* LocalMachine.start(native)
         yield* ref.join
       }).pipe(Effect.scoped, Effect.timeout('2 seconds'))
       expect(execute.mock.calls).toStrictEqual([['implement'], ['verify']])
@@ -48,7 +48,7 @@ describe('unannotated native Machine graph paths', () => {
       ])
       expect(allocate).not.toHaveBeenCalled()
       yield* Effect.gen(function* () {
-        const ref = yield* Machine.start(native)
+        const ref = yield* LocalMachine.start(native)
         yield* ref.send(resume)
         yield* ref.join
       }).pipe(Effect.scoped, Effect.timeout('2 seconds'))

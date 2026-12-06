@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Cause, Effect, Option, Result, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import {
   Conflict,

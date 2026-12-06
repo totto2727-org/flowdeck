@@ -1,7 +1,7 @@
+import { makeDurableObjectBridge } from '@alchemy.run/cloudflare/Bridge'
+import { Request } from '@alchemy.run/cloudflare/Workers'
+import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
 import { createModels } from '@earendil-works/pi-ai'
-import { makeDurableObjectBridge } from 'alchemy/Cloudflare/Bridge'
-import { Request } from 'alchemy/Cloudflare/Workers'
-import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
 import { DurableObject } from 'cloudflare:workers'
 import { Context, Effect } from 'effect'
 import { HttpServerResponse } from 'effect/http'
@@ -67,6 +67,7 @@ const handle = Effect.fn('flowdeck.test.dispatchWorkerShellProbe')((request: glo
 const fetch = Request.pipe(
   Effect.flatMap(handle),
   Effect.map(HttpServerResponse.fromWeb),
+  // oxlint-disable-next-line rules/no-effect-provide -- The Worker shell test supplies an isolated Store whose writes are observable by the scenario.
   Effect.provideService(Store, store),
   Effect.scoped,
 )

@@ -1,4 +1,4 @@
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
 import { ErrorTag } from 'alchemy/Rpc'
 import { Array, Cause, Context, Data, Effect, Layer, Logger, Option } from 'effect'
 import { HttpRouter } from 'effect/http'
@@ -57,6 +57,7 @@ const openRoutes = Effect.fn('flowdeck.test.openParentHttp')(function* (listRuns
     resumeRun: unused,
   }
   const available = Layer.succeed(Workflows, workflows)
+  // oxlint-disable-next-line rules/no-effect-provide -- Build the diagnostic HTTP handler with the real routes and its fixture-only workflow capability.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(available))
   return yield* Effect.acquireRelease(
     Effect.sync(() => HttpRouter.toWebHandler(routes)),

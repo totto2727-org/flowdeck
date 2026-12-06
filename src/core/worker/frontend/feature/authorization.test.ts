@@ -1,6 +1,6 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Effect } from 'effect'
 import { HttpEffect, HttpServerResponse } from 'effect/http'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { AccessDenied } from '@/core/worker/frontend/access-auth'
 import { HttpStatus } from '@/share/feature/http/status'

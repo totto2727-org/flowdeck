@@ -1,4 +1,4 @@
-import { makeRpcStub, WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub, WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { Context, Effect, Layer } from 'effect'
 
 import { rpcCall, rpcCommandResult } from '@/core/feature/workflow/rpc/contract'

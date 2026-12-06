@@ -1,4 +1,4 @@
-import { Context, Data, Effect, Predicate, Schema } from 'effect'
+import { Context, Data, Effect, Option, Schema } from 'effect'
 
 import { makeExecutionIdGenerator, ExecutionId } from '@/core/feature/workflow/domain/identity'
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
@@ -13,7 +13,7 @@ import { PiSandbox } from './sandbox.ts'
 const initialAttempt = 1
 const isOriginalSession = Schema.is(SessionId)
 
-// Preserve the field encoding order in persisted development snapshots.
+// oxlint-disable-next-line eslint/sort-keys -- This schema fixes the execution field order in the development snapshot stored in D1 commit receipts.
 export const PiExecutionFields = {
   executionId: ExecutionId,
   commandId: CommandId,
@@ -22,11 +22,10 @@ export const PiExecutionFields = {
 // oxlint-disable-next-line eslint/no-redeclare -- Preserve the schema and inferred type exports.
 export const PiExecution = Schema.Struct(PiExecutionFields)
 export type PiExecution = typeof PiExecution.Type
-// Preserve the execution field order used in persisted development snapshots.
 export const piExecutionData = (execution: PiExecution): PiExecution => ({
-  executionId: execution.executionId,
-  commandId: execution.commandId,
   attempt: execution.attempt,
+  commandId: execution.commandId,
+  executionId: execution.executionId,
 })
 // oxlint-disable-next-line eslint/no-redeclare -- Preserve the schema and inferred type exports.
 export const PiResult = Schema.Struct({ ...PiExecutionFields, result: Schema.String })
@@ -42,11 +41,11 @@ const outcome = Data.taggedEnum<PiOutcome>()
 interface PiEventInput {
   execution: PiExecution
   nodeId: string
-  payload?: EventDraft['payload']
+  payload: EventDraft['payload']
   type: 'node.started' | 'node.succeeded' | 'node.failed' | 'run.waiting'
 }
 
-export const piNodeEvent = ({ execution, nodeId, payload = {}, type }: PiEventInput): EventDraft => ({
+export const piNodeEvent = ({ execution, nodeId, payload, type }: PiEventInput): EventDraft => ({
   attempt: execution.attempt,
   executionId: execution.executionId,
   nodeId,
@@ -92,12 +91,12 @@ const submitTurn = (capability: Capability): PiStep<SubmitInput> =>
         }
         // Only authoritative absence permits resubmitting this exact operation on the submission path.
         const existing = yield* provider.getTurn(checkpoint.runId, input.execution.commandId)
-        const receipt =
-          existing ??
-          (yield* provider.submitTurn(checkpoint.runId, {
-            commandId: input.execution.commandId,
-            prompt: input.prompt,
-          }))
+        const receipt = Option.isSome(existing)
+          ? existing.value
+          : yield* provider.submitTurn(checkpoint.runId, {
+              commandId: input.execution.commandId,
+              prompt: input.prompt,
+            })
         const result = receiptOutcome(receipt, input.execution.commandId)
         return outcome.$is('Failed')(result) ? result : outcome.Waiting()
       }),
@@ -111,10 +110,9 @@ const pollTurn = (capability: Capability): PiStep<PiExecution> =>
         const provider = yield* capability
         // Explicit Resume reads the Harness operation without submitting it again.
         const receipt = yield* provider.getTurn(checkpoint.runId, execution.commandId)
-        // oxlint-disable-next-line rules/prefer-is-nullish -- Only the sandbox's authoritative null reply represents an absent turn.
-        return Predicate.isNull(receipt)
+        return Option.isNone(receipt)
           ? outcome.Failed({ message: 'A submitted turn is missing. It will not be resubmitted automatically.' })
-          : receiptOutcome(receipt, execution.commandId)
+          : receiptOutcome(receipt.value, execution.commandId)
       }),
     )
   })
@@ -151,8 +149,7 @@ export const makePiNodeEffects = Effect.gen(function* () {
     Effect.gen(function* () {
       const execution = yield* executionId()
       const command = yield* commandId()
-      // The allocation fields enter persisted development snapshots in this order.
-      return { executionId: execution, commandId: command, attempt: initialAttempt } satisfies PiExecution
+      return { attempt: initialAttempt, commandId: command, executionId: execution } satisfies PiExecution
     }),
   )
   return { allocate, complete: completeTurn(capability), poll: pollTurn(capability), submit: submitTurn(capability) }

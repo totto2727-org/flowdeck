@@ -1,22 +1,17 @@
-// oxlint-disable-next-line rules/no-node-imports -- Vite requires a decoded native filesystem path for the isolated fixture output folder.
-import { fileURLToPath } from 'node:url'
-
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Data, Option, Predicate } from 'effect'
 import { build } from 'vite-plus'
 import type { Plugin } from 'vite-plus'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { workspaceProxyBuild } from './workspace-proxy-build.ts'
 
 const fixtureId = 'workspace-proxy-scope-fixture'
-const outDir = fileURLToPath(new URL('../../../../../tmp/workspace-proxy-scope-build', import.meta.url))
-// oxlint-disable-next-line unicorn/no-null -- A Rolldown hook returns null to defer unrelated modules to other plugins.
-const unchanged = null
+const outDir = `${import.meta.dirname}/../../../../../tmp/workspace-proxy-scope-build`
 
 const sourceFor = (id: string): Plugin => ({
-  load: (source) => (source === id ? 'export const value = 1' : unchanged),
+  load: (source) => (source === id ? 'export const value = 1' : undefined),
   name: fixtureId,
-  resolveId: (source) => (source === fixtureId ? id : unchanged),
+  resolveId: (source) => (source === fixtureId ? id : undefined),
 })
 
 class MissingFixtureBundle extends Data.TaggedError('MissingFixtureBundle')<{ message: string }> {}

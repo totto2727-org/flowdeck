@@ -1,8 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { RpcCallError } from 'alchemy/Rpc'
 import { Effect, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import {
   Conflict,
@@ -12,7 +10,8 @@ import {
   NotFound,
   StorageConflict,
 } from '@/core/feature/workflow/domain/errors'
-import { rpcResponse, rpcResult } from '@/core/feature/workflow/rpc/boundary'
+import { rpcResult } from '@/core/feature/workflow/rpc/boundary'
+import { wireReply } from '@/core/feature/workflow/rpc/contract-reply.fixture'
 import { RemoteWorkerError } from '@/core/feature/workflow/rpc/problem'
 
 import { openApi, post, responseJson, resumePath, unavailableWorkflows } from './control-api.fixture.ts'
@@ -67,7 +66,7 @@ const cases = [
 ]
 
 const encodeRemoteFailure = Effect.fn('flowdeck.test.encodeRemoteFailure')(function* (reported: unknown) {
-  return yield* Effect.fail(reported).pipe(rpcResponse('Workflow.resumeRun'), Effect.provide(BrowserCrypto.layer))
+  return yield* wireReply('Workflow.resumeRun', Effect.fail(reported))
 })
 
 const readRemoteFailure = Effect.fn('flowdeck.test.readRemoteFailure')(function* (wire: string) {

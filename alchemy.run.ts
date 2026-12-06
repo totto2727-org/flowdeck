@@ -1,5 +1,5 @@
+import { providers, state as cloudflareState } from '@alchemy.run/cloudflare'
 import { ALCHEMY_DEV, localState, Stack } from 'alchemy'
-import { providers, state as cloudflareState } from 'alchemy/Cloudflare'
 import { Effect, Layer } from 'effect'
 
 import { WorkerResources } from './alchemy.ts'

@@ -1,7 +1,7 @@
+import { DurableObjectState } from '@alchemy.run/cloudflare/Workers'
 import { getWorkspace, withWorkspace } from '@cloudflare/computer'
 import type { WorkspaceOptions } from '@cloudflare/computer'
 import { WorkerShellBackend } from '@cloudflare/computer/backends/worker-shell'
-import { DurableObjectState } from 'alchemy/Cloudflare/Workers'
 import { DurableObject } from 'cloudflare:workers'
 import { Effect, MutableRef, Option, Predicate } from 'effect'
 
@@ -15,7 +15,6 @@ type LocalHost = InstanceType<ReturnType<typeof withWorkspace<typeof WorkspaceDu
 type HostReference = MutableRef.MutableRef<Option.Option<LocalHost>>
 const contextParameter = 0
 type ShellContext = ConstructorParameters<typeof LocalShell>[typeof contextParameter]
-type DurableContext = ConstructorParameters<typeof WorkspaceDurableObject>[typeof contextParameter]
 const environmentParameter = 1
 type ShellEnvironment = ConstructorParameters<typeof LocalShell>[typeof environmentParameter]
 
@@ -29,7 +28,7 @@ const openLocalStub = async (current: HostReference): ReturnType<ShellEnvironmen
     artifacts: stub.artifacts,
     fs: stub.fs,
     git: stub.git,
-    ...(Predicate.isNullish(assets) ? {} : { assets }),
+    ...(Predicate.isNotNullish(assets) && { assets }),
     [Symbol.dispose]: () => {
       stub[Symbol.dispose]()
     },
@@ -55,8 +54,8 @@ const createWorkspaceHost = (state: RawState): LocalHost => {
   const current = MutableRef.make(Option.none<LocalHost>())
   const options: WorkspaceOptions = { backends: [shellBackend(state, current)], storage: state.storage }
   const WorkspaceHost = withWorkspace(WorkspaceDurableObject, () => options)
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Preserve the real Alchemy durable object state under Cloudflare's native declaration.
-  const host = new WorkspaceHost(state as unknown as DurableContext, {})
+  // oxlint-disable-next-line rules/no-empty-object -- The native DO constructor requires an Env object, but the local shell host receives no Worker bindings.
+  const host = new WorkspaceHost(state, {})
   // The SDK connects lazily after host construction.
   MutableRef.set(current, Option.some(host))
   return host

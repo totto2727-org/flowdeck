@@ -1,8 +1,7 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
-import type { Crypto } from 'effect'
+import { makeRpcStub } from '@alchemy.run/cloudflare/Workers'
+import { vi } from '@effect/vitest'
 import { Data, Effect, Layer } from 'effect'
-import { vi } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
 
 import { makeWorkflowRegistry } from '@/bridge/workflow/user-land/feature/registration'
 import { WorkflowBinding } from '@/bridge/workflow/user-land/feature/workflow-binding'
@@ -25,23 +24,23 @@ export const disconnectedRegistry = Effect.fn('flowdeck.test.disconnectWorkflow'
       throw new DisconnectedWorkflow({ message: 'Individual worker disconnected' })
     },
   })
-  return yield* makeWorkflowRegistry.pipe(
-    Effect.provideService(WorkflowBinding, binding),
-    Effect.provide(unavailableDevelopmentBinding),
-  )
+  const bindings = Layer.merge(Layer.succeed(WorkflowBinding, binding), unavailableDevelopmentBinding)
+  // oxlint-disable-next-line rules/no-effect-provide -- Build the workflow registry with a native RPC stub rejecting only the selected method.
+  return yield* Effect.provide(makeWorkflowRegistry, bindings)
 })
 
 export const withRegistry = <A, E, R>(
   operation: Effect.Effect<A, E, R>,
   store: StoreService,
   registry: typeof WorkflowRegistry.Service,
-): Effect.Effect<A, E, Exclude<R, Store | WorkflowRegistry | Crypto.Crypto>> => {
+): Effect.Effect<A, E, Exclude<R, Store | WorkflowRegistry | SecureRandom.SecureRandom>> => {
   const services = Layer.mergeAll(
     Layer.succeed(Store, store),
     Layer.succeed(WorkflowRegistry, registry),
-    BrowserCrypto.layer,
+    SecureRandom.layerWebCrypto,
   )
-  return operation.pipe(Effect.provide(services))
+  // oxlint-disable-next-line rules/no-effect-provide -- Each recovery scenario drives a different disconnected or unregistered workflow registry with its persisted Store.
+  return Effect.provide(operation, services)
 }
 
 export const registryWithoutStoredWorkflow = Effect.sync(() => {

@@ -1,7 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
-import { Data, Effect } from 'effect'
-import { describe, expect, test, vi } from 'vite-plus/test'
+import { describe, expect, live, test, vi } from '@effect/vitest'
+import { Data, Effect, Layer, Option } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import { ResourceStore } from '@/core/feature/workflow/resource-store'
@@ -17,8 +16,6 @@ const execution: PiExecution = {
 }
 const runId = 'run_00000000-0000-4000-8000-000000000003'
 const outcomes = Data.taggedEnum<PiOutcome>()
-// oxlint-disable-next-line unicorn/no-null -- The native Pi sandbox uses null for authoritative absence.
-const absentTurn = null
 
 describe('shared Pi node effects', () => {
   live('submits a generic turn without selecting workflow nodes or emitting business checkpoints', () =>
@@ -27,21 +24,24 @@ describe('shared Pi node effects', () => {
       const submitTurn = vi.fn<PiSandbox['Service']['submitTurn']>(() =>
         Effect.succeed({ commandId: execution.commandId, status: 'running' }),
       )
-      const result = yield* Effect.gen(function* () {
+      const sandbox = Layer.succeed(PiSandbox, {
+        complete: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'completed' }),
+        ensureSession: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'active' }),
+        getTurn: () => Effect.succeed(Option.none()),
+        submitTurn,
+      })
+      const runtime = Layer.mergeAll(
+        sandbox,
+        Layer.succeed(WorkflowCheckpoint, { checkpoint, fail: Effect.die, runId }),
+        ResourceStore.layer,
+        SecureRandom.layerWebCrypto,
+      )
+      const node = Effect.gen(function* () {
         const effects = yield* makePiNodeEffects
         return yield* effects.submit({ execution, prompt: 'Perform an arbitrary task.' })
-      }).pipe(
-        Effect.provideService(PiSandbox, {
-          complete: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'completed' }),
-          ensureSession: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'active' }),
-          getTurn: () => Effect.succeed(absentTurn),
-          submitTurn,
-        }),
-        Effect.provideService(WorkflowCheckpoint, { checkpoint, fail: Effect.die, runId }),
-        Effect.provide(ResourceStore.layer),
-        Effect.provide(BrowserCrypto.layer),
-        Effect.scoped,
-      )
+      })
+      // oxlint-disable-next-line rules/no-effect-provide -- The isolated Pi run observes this test's sandbox submission and rejects workflow checkpoint writes.
+      const result = yield* Effect.scoped(Effect.provide(node, runtime))
       expect(result).toStrictEqual(outcomes.Waiting())
       expect(checkpoint).not.toHaveBeenCalled()
       expect(submitTurn).toHaveBeenCalledExactlyOnceWith(runId, {

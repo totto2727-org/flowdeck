@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
-import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
 import type { Scope } from 'effect'
 import { Effect, Result, Schema } from 'effect'
 import { HttpEffect } from 'effect/http'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeControl } from './control.ts'
 
@@ -26,7 +25,8 @@ const withWorkflowBinding = (
   http: ControlFetch,
   listWorkflows: WorkflowMethod,
 ): ReturnType<typeof HttpEffect.toWebHandler> =>
-  HttpEffect.toWebHandler(http.pipe(Effect.provideService(WorkerEnvironment, { WORKFLOW: { listWorkflows } })))
+  // oxlint-disable-next-line rules/no-effect-provide -- Each native Control handler receives only the scenario’s private Workflows Fetcher.
+  HttpEffect.toWebHandler(Effect.provideService(http, WorkerEnvironment, { WORKFLOW: { listWorkflows } }))
 
 const request = (): Request => new Request('https://control.internal/api/workflows')
 

@@ -1,6 +1,6 @@
 import { readD1Migrations } from '@cloudflare/vitest-plugin'
 import type { D1Database } from '@cloudflare/workers-types'
-import { Array, Data, Effect, Layer } from 'effect'
+import { Array, Context, Data, Effect, Layer } from 'effect'
 import { Miniflare } from 'miniflare'
 
 import { D1Client } from '@/core/feature/d1/client'
@@ -41,25 +41,26 @@ const migrate = Effect.fn('flowdeck.test.migrateD1')(function* (database: D1Data
 
 export const nativeClientLayer = (database: D1Database): Layer.Layer<D1Client> => {
   const binding = Layer.succeed(D1Binding, database)
+  // oxlint-disable-next-line rules/no-effect-provide -- This adapter binds the native driver to the current test's isolated Miniflare D1 database.
   return NativeD1Client.pipe(Layer.provide(binding))
 }
 
 export const clientForDatabase = (database: D1Database): Effect.Effect<typeof D1Client.Service> =>
-  D1Client.pipe(Effect.provide(nativeClientLayer(database)))
+  // oxlint-disable-next-line rules/no-effect-provide -- The native binding tests need the client itself to compare execution on different databases.
+  Effect.provide(D1Client, nativeClientLayer(database))
 
-export const databaseQueriesLayer = (client: Layer.Layer<D1Client>): Layer.Layer<DatabaseQueries> =>
-  DatabaseQueriesLive.pipe(Layer.provide(AlchemyQueryExecutorLive), Layer.provide(client))
+const databaseQueriesLayer = (client: Layer.Layer<D1Client>): Layer.Layer<DatabaseQueries> => {
+  // oxlint-disable-next-line rules/no-effect-provide -- The test query executor must capture the scenario's real or fault-injected D1 client.
+  const executor = AlchemyQueryExecutorLive.pipe(Layer.provideMerge(client))
+  // oxlint-disable-next-line rules/no-effect-provide -- Input analysis and native execution must use the same fixture-owned client.
+  return DatabaseQueriesLive.pipe(Layer.provide(executor))
+}
 
 export const queriesWithClient = (client: typeof D1Client.Service): Effect.Effect<typeof DatabaseQueries.Service> => {
   const layer = Layer.succeed(D1Client, client)
   const queries = databaseQueriesLayer(layer)
-  return DatabaseQueries.pipe(Effect.provide(queries))
-}
-
-export const storeWithClient = (client: Layer.Layer<D1Client>): Effect.Effect<StoreService> => {
-  const queries = databaseQueriesLayer(client)
-  const store = D1StoreLive.pipe(Layer.provide(queries))
-  return Store.pipe(Effect.provide(store))
+  // oxlint-disable-next-line rules/no-effect-provide -- Query adapter tests substitute a client with instrumented native statements.
+  return Effect.provide(DatabaseQueries, queries)
 }
 
 type D1Services = Readonly<{
@@ -67,13 +68,21 @@ type D1Services = Readonly<{
   freshStore: Effect.Effect<StoreService>
 }>
 
-const fixtureServices = (database: D1Database): D1Services => {
-  const QueriesLive = databaseQueriesLayer(nativeClientLayer(database))
-  const StoreLive = D1StoreLive.pipe(Layer.provide(QueriesLive))
+const fixtureServices = (client: Layer.Layer<D1Client>): D1Services => {
+  const queries = databaseQueriesLayer(client)
+  // oxlint-disable-next-line rules/no-effect-provide -- Both public test services must resolve queries against a single isolated D1 client.
+  const services = D1StoreLive.pipe(Layer.provideMerge(queries))
+  // oxlint-disable-next-line rules/no-effect-provide -- Each re-execution reconstructs the fixture graph rather than reusing a Store after simulated restart.
+  const fresh = Effect.provide(Effect.context<Store | DatabaseQueries>(), services)
   return {
-    freshQueries: DatabaseQueries.pipe(Effect.provide(QueriesLive)),
-    freshStore: Store.pipe(Effect.provide(StoreLive)),
+    freshQueries: Effect.map(fresh, Context.get(DatabaseQueries)),
+    freshStore: Effect.map(fresh, Context.get(Store)),
   }
+}
+
+export const storeWithClient = (client: Layer.Layer<D1Client>): Effect.Effect<StoreService> => {
+  const services = fixtureServices(client)
+  return services.freshStore
 }
 
 export const openFixtureBinding = Effect.fn('flowdeck.test.openD1Binding')(function* (
@@ -88,5 +97,5 @@ export const openFixtureBinding = Effect.fn('flowdeck.test.openD1Binding')(funct
 export const openD1WorkflowTestDatabase = Effect.gen(function* () {
   const miniflare = yield* openDatabase
   const database = yield* openFixtureBinding(miniflare, 'DB')
-  return { database, miniflare, services: fixtureServices(database) }
+  return { database, miniflare, services: fixtureServices(nativeClientLayer(database)) }
 })

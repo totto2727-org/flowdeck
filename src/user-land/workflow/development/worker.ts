@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import reylo from '@totto2727/reylo/vite'
 import { Config, Effect, Layer } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { workspaceProxyBuild } from '@/core/worker/pi/feature/workspace-proxy-build'
 
@@ -8,7 +8,8 @@ import { DevelopmentWorkflow } from './definition.ts'
 import { forwardDevelopmentRun } from './forward-run.ts'
 import { DevelopmentRunLive } from './run.ts'
 
-const services = Layer.mergeAll(DevelopmentRunLive, BrowserCrypto.layer)
+const services = Layer.mergeAll(DevelopmentRunLive, SecureRandom.layerWebCrypto)
+// oxlint-disable-next-line rules/no-effect-provide -- This Worker initializes the fixed run binding and Crypto before it exposes RPC handlers.
 const entry = forwardDevelopmentRun.pipe(Effect.provide(services))
 
 // oxlint-disable-next-line import/no-default-export -- Alchemy consumes the default workflow Worker entry for this bundle.

@@ -1,9 +1,6 @@
-// oxlint-disable-next-line rules/no-node-imports -- Vite's Node bundler requires decoded filesystem paths.
-import { fileURLToPath } from 'node:url'
-
+import { makeEffectVirtualEntry } from '@alchemy.run/cloudflare/Workers/Sources/Rolldown'
 import { NodeServices } from '@effect/platform-node'
 import { virtualEntryPlugin } from 'alchemy/Bundle'
-import { makeEffectVirtualEntry } from 'alchemy/Cloudflare/Workers/Sources/Rolldown'
 import { Array, Context, Data, Effect, Option, Predicate } from 'effect'
 import { build } from 'vite-plus'
 import type { PluginOption } from 'vite-plus'
@@ -13,12 +10,12 @@ import { workspaceProxyBuild } from '@/core/worker/pi/feature/workspace-proxy-bu
 class MissingSdkBundle extends Data.TaggedError('MissingSdkBundle')<{ message: string }> {}
 
 const workerId = 'sdk-boundary'
-const entryFile = fileURLToPath(new URL('development-sdk-worker.ts', import.meta.url))
-const outDir = fileURLToPath(new URL('../../tmp/development-sdk-build', import.meta.url))
+const entryFile = `${import.meta.dirname}/development-sdk-worker.ts`
+const outDir = `${import.meta.dirname}/../../tmp/development-sdk-build`
 const virtual = makeEffectVirtualEntry(
   {
     SdkBoundary: {
-      constructor: Effect.succeed(Effect.succeed({})),
+      constructor: Effect.succeed(Effect.die('Build metadata must not construct a Durable Object')),
       kind: 'durableObject',
       services: Context.empty(),
     },
@@ -63,9 +60,12 @@ const modulesFrom = Effect.fn('flowdeck.test.readSdkBundle')(function* (result: 
   }
 })
 
-export const bundleDevelopmentSdk = Effect.gen(function* () {
+const bundle = Effect.gen(function* () {
   const virtualEntry = yield* virtualEntryPlugin
   const plugins = [workspaceProxyBuild(), workspaceProxyBuild(), virtualEntry(virtual)]
   const result = yield* Effect.promise(async () => compile(plugins))
   return yield* modulesFrom(result)
-}).pipe(Effect.provide(NodeServices.layer))
+})
+
+// oxlint-disable-next-line rules/no-effect-provide -- The fixture’s real Vite bundler and file cleanup require Node services at this test boundary.
+export const bundleDevelopmentSdk = Effect.provide(bundle, NodeServices.layer)

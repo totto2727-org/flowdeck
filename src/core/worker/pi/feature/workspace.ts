@@ -14,17 +14,18 @@ export const createWorkspaceTools = (
   backendId = CONTAINER_BACKEND,
 ): ToolRegistration[] => {
   const { tools, execute } = createPiTools({
+    // oxlint-disable-next-line rules/no-empty-object -- Cloudflare Computer's exec allowlist requires an options object per backend even without a description override.
     exec: { [backendId]: {} },
     workspace,
   })
 
   return Array.map(tools, (tool): ToolRegistration => ({
-    ...(tool.constrainedSampling ? { constrainedSampling: tool.constrainedSampling } : {}),
+    ...(tool.constrainedSampling && { constrainedSampling: tool.constrainedSampling }),
     description: tool.description,
     async execute(args, api, context): Promise<ToolExecutionResult> {
       const { content, isError } = await execute(
         { arguments: args, id: api.callId, name: tool.name },
-        Predicate.isNullish(context.abortSignal) ? {} : { abortSignal: context.abortSignal },
+        Predicate.isNullish(context.abortSignal) ? undefined : { abortSignal: context.abortSignal },
       )
       return { isError, output: content }
     },

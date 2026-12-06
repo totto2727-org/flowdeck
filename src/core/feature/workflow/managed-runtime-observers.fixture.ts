@@ -1,6 +1,6 @@
+import { vi } from '@effect/vitest'
 import { Context, Effect, HashSet, MutableRef } from 'effect'
 import type { Scope } from 'effect'
-import { vi } from 'vite-plus/test'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 

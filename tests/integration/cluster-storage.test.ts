@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, test } from '@effect/vitest'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Effect, Exit, Fiber, Option } from 'effect'
 import type { Layer } from 'effect'
 import { ClusterError, Snowflake } from 'effect/cluster'
-import { describe, expect, expectTypeOf, test } from 'vite-plus/test'
 
 import type { D1ClusterMachineStorage } from '@/core/feature/cluster/d1-storage'
 import type { D1Client } from '@/core/feature/d1/client'
@@ -35,7 +34,7 @@ describe('d1 Cluster storage requirements', () => {
 live('loads an empty address without inventing a checkpoint or receipt', () =>
   Effect.gen(function* () {
     const { freshStorage } = yield* openClusterStorage
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.none(),
       processed: false,
     })
@@ -48,16 +47,16 @@ live('restores the latest checkpoint and all earlier receipts from a new service
     const storage = yield* freshStorage
     expect({
       first: yield* storage.commit(address(), checkpoint()),
-      later: yield* storage.commit(address(), checkpoint(laterRequest, 'advanced')),
+      later: yield* storage.commit(address(), checkpoint({ path: 'advanced', requestId: laterRequest, revision: 2 })),
     }).toStrictEqual({
       first: ClusterMachine.CommitResult.Committed(),
       later: ClusterMachine.CommitResult.Committed(),
     })
     const restored = yield* freshStorage
-    const latest = Option.some(checkpoint(laterRequest, 'advanced'))
+    const latest = Option.some(checkpoint({ path: 'advanced', requestId: laterRequest, revision: 2 }))
     expect({
-      existing: yield* restored.load(address(), request),
-      neighbouring: yield* restored.load(address(), Snowflake.Snowflake('9007199254740992')),
+      existing: yield* restored.loadForRequest(address(), request),
+      neighbouring: yield* restored.loadForRequest(address(), Snowflake.Snowflake('9007199254740992')),
     }).toStrictEqual({
       existing: { checkpoint: latest, processed: true },
       neighbouring: { checkpoint: latest, processed: false },
@@ -67,11 +66,11 @@ live('restores the latest checkpoint and all earlier receipts from a new service
         database.prepare('SELECT request_id FROM cluster_machine_requests ORDER BY request_id').all(),
       ),
     ).toMatchObject({ results: [{ request_id: '9007199254740993' }, { request_id: '9007199254740995' }] })
-    expect(yield* restored.commit(address(), checkpoint(request, 'completed'))).toStrictEqual(
+    expect(yield* restored.commit(address(), checkpoint({ path: 'completed' }))).toStrictEqual(
       ClusterMachine.CommitResult.Duplicate(),
     )
-    expect(yield* (yield* freshStorage).load(address(), laterRequest)).toStrictEqual({
-      checkpoint: Option.some(checkpoint(laterRequest, 'advanced')),
+    expect(yield* (yield* freshStorage).loadForRequest(address(), laterRequest)).toStrictEqual({
+      checkpoint: Option.some(checkpoint({ path: 'advanced', requestId: laterRequest, revision: 2 })),
       processed: true,
     })
   }).pipe(Effect.scoped),
@@ -83,6 +82,7 @@ live('roundtrips every optional public snapshot field through a newly constructe
     const value: ClusterMachine.Checkpoint = {
       ...checkpoint(),
       snapshot: makeMachineSnapshot({
+        // oxlint-disable-next-line rules/no-empty-object -- The D1 snapshot round trip covers a genuinely empty object nested inside a populated active value.
         active: [{ path: '' }, { path: 'ready', value: { empty: {}, nested: [emptyJsonValue, true, 3, '日本語'] } }],
         completed: [
           { path: 'first' },
@@ -101,7 +101,7 @@ live('roundtrips every optional public snapshot field through a newly constructe
       }),
     }
     expect(yield* (yield* freshStorage).commit(address(), value)).toStrictEqual(ClusterMachine.CommitResult.Committed())
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.some(value),
       processed: true,
     })
@@ -142,14 +142,14 @@ live.each([
     const first = _label === 'delimiter collision' ? address({ id: 'run:tail' }) : address()
     const storage = yield* freshStorage
     yield* storage.commit(first, checkpoint())
-    expect(yield* storage.load(other, request)).toStrictEqual({
+    expect(yield* storage.loadForRequest(other, request)).toStrictEqual({
       checkpoint: Option.none(),
       processed: false,
     })
-    expect(yield* storage.commit(other, checkpoint(request, 'advanced'))).toStrictEqual(
+    expect(yield* storage.commit(other, checkpoint({ path: 'advanced' }))).toStrictEqual(
       ClusterMachine.CommitResult.Committed(),
     )
-    expect(yield* storage.load(first, request)).toStrictEqual({
+    expect(yield* storage.loadForRequest(first, request)).toStrictEqual({
       checkpoint: Option.some(checkpoint()),
       processed: true,
     })
@@ -167,7 +167,7 @@ live('rolls back the first checkpoint write when the receipt insert fails', () =
     const error = yield* (yield* freshStorage).commit(address(), checkpoint()).pipe(Effect.flip)
     expect(error).toBeInstanceOf(ClusterError.PersistenceError)
     expect(error.cause).toBeDefined()
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.none(),
       processed: false,
     })
@@ -188,13 +188,15 @@ live('preserves the earlier checkpoint and receipt when a later receipt insert a
       ),
     )
     expect(
-      yield* (yield* freshStorage).commit(address(), checkpoint(laterRequest, 'advanced')).pipe(Effect.flip),
+      yield* (yield* freshStorage)
+        .commit(address(), checkpoint({ path: 'advanced', requestId: laterRequest, revision: 2 }))
+        .pipe(Effect.flip),
     ).toBeInstanceOf(ClusterError.PersistenceError)
-    expect(yield* (yield* freshStorage).load(address(), laterRequest)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), laterRequest)).toStrictEqual({
       checkpoint: Option.some(checkpoint()),
       processed: false,
     })
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.some(checkpoint()),
       processed: true,
     })
@@ -221,7 +223,7 @@ live('retains the exact captured client defect as the persistence cause', () =>
     const error = yield* storage.commit(address(), checkpoint()).pipe(Effect.flip)
     expect(error).toBeInstanceOf(ClusterError.PersistenceError)
     expect(error.cause).toBe(cause)
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.none(),
       processed: false,
     })
@@ -235,7 +237,7 @@ live('does not reclassify batch interruption as persistence failure', () =>
     const commit = storage.commit(address(), checkpoint())
     const outcome = yield* isolatedExit(commit)
     expect(Exit.hasInterrupts(outcome)).toBe(true)
-    expect(yield* (yield* freshStorage).load(address(), request)).toStrictEqual({
+    expect(yield* (yield* freshStorage).loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.none(),
       processed: false,
     })
@@ -251,7 +253,7 @@ live.each(['{}', '{"_tag":"MachineSnapshot","version":2,"active":[{"path":42}]}'
       yield* Effect.promise(async () =>
         database.prepare('UPDATE cluster_machine_checkpoints SET snapshot_json = ?').bind(snapshot).run(),
       )
-      expect(yield* (yield* freshStorage).load(address(), request).pipe(Effect.flip)).toBeInstanceOf(
+      expect(yield* (yield* freshStorage).loadForRequest(address(), request).pipe(Effect.flip)).toBeInstanceOf(
         ClusterError.PersistenceError,
       )
     }).pipe(Effect.scoped),

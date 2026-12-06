@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { Data, DateTime, Effect, Option, Schema, SemVer, String } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { JsonObject } from '@/core/feature/workflow/domain/model'
@@ -29,7 +28,7 @@ const run: Run = {
   graphId,
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000002',
-  snapshot: {},
+  snapshot: { phase: 'pending' },
   status: 'running',
   updatedAt: timestamp,
   workflowId: input.workflowId,

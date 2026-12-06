@@ -1,9 +1,8 @@
-/* oxlint-disable eslint/max-classes-per-file -- The Workspace mixin needs a concrete typed native Durable Object subclass to preserve its protected ctx. */
 import type { WorkspaceOptions } from '@cloudflare/computer'
 import { ContainerBackend, withWorkspaceContainer } from '@cloudflare/computer/backends/container'
-import { DurableObject } from 'cloudflare:workers'
 import { Schema } from 'effect'
 
+import { NativeContainerObject } from './container-native.ts'
 import { CONTAINER_BACKEND } from './workspace.ts'
 
 const Environment = Schema.Struct({
@@ -16,7 +15,7 @@ export type ContainerEnvironment = typeof Environment.Type
 // oxlint-disable-next-line rules/prefer-non-unknown-decode -- The Worker binding record is untrusted until the required settings are validated.
 export const decodeEnvironment = Schema.decodeUnknownEffect(Environment)
 
-export class ContainerHost extends withWorkspaceContainer(class extends DurableObject<ContainerEnvironment> {}) {
+export class ContainerHost extends withWorkspaceContainer(NativeContainerObject<ContainerEnvironment>) {
   #backend = new ContainerBackend({
     container: () => this,
     egress: { mode: 'direct' },

@@ -1,4 +1,4 @@
-import { Worker } from 'alchemy/Cloudflare/Workers'
+import { Worker } from '@alchemy.run/cloudflare/Workers'
 
 import type { WireWorkflowExecutor } from '@/core/feature/workflow/rpc/contract'
 

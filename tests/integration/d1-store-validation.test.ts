@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, DateTime, Effect, Predicate, SemVer } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { Conflict, ExternalError, StorageConflict } from '@/core/feature/workflow/domain/errors'
 import { EventRange } from '@/core/feature/workflow/services/store'
@@ -63,7 +62,7 @@ live('persists a version string but returns a real SemVer domain value', () =>
 const runEvent = {
   createdAt: now,
   eventId: 'event_00000000-0000-4000-8000-000000000002',
-  payload: {},
+  payload: { revision: 1 },
   type: 'run.started',
 } as const
 const timedCommit = command({ events: [runEvent, ...command().events] })

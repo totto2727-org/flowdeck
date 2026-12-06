@@ -1,9 +1,9 @@
 import { Array, Schema, SemVer, String } from 'effect'
 
-const maximumRepositoryUrlLength = 256
+export const maximumRepositoryUrlLength = 256
 const repositoryPathSegments = 3
 const leadingSeparatorSegments = 1
-const maximumTaskLength = 16_000
+export const maximumTaskLength = 16_000
 
 /** Repository policy is expressed on the native URL, not its persistence representation. */
 export const PublicRepository = Schema.URL.check(

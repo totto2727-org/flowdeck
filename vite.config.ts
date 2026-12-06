@@ -1,6 +1,4 @@
-import { effrontAlchemy } from '@effront/alchemy/cloudflare/vite'
-import { effrontTailwind } from '@effront/tailwind'
-import { effront } from '@effront/vite'
+import tailwindcss from '@tailwindcss/vite'
 import { generateIgnorePatterns } from '@totto2727/gitignore-patterns'
 import oxlintPreset from '@totto2727/oxlint/preset/application'
 import reylo from '@totto2727/reylo/vite'
@@ -25,12 +23,17 @@ const retainedRustFormatting = [
 
 // oxlint-disable-next-line import/no-default-export -- Vite loads the default configuration export.
 export default defineConfig({
+  appType: 'custom',
+  environments: {
+    client: { build: { outDir: 'dist/client' } },
+    // Alchemy’s standard Worker bundler folds this guard. The Vite Worker environment needs it too.
+    worker: { define: { 'globalThis.__ALCHEMY_RUNTIME__': 'true' } },
+  },
   fmt: {
     arrowParens: 'always',
     experimentalSortImports: { ignoreCase: true, newlinesBetween: true, order: 'asc' },
     experimentalSortPackageJson: true,
     ignorePatterns: [...ignorePatterns, ...retainedRustFormatting],
-    jsxSingleQuote: true,
     printWidth: 120,
     proseWrap: 'preserve',
     semi: false,
@@ -41,24 +44,19 @@ export default defineConfig({
     ignorePatterns,
     options: { ...oxlintPreset.options, typeCheck: true },
     overrides: [
-      { env: { worker: true }, files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'] },
+      { env: { worker: true }, files: ['src/**/*.ts', 'tests/**/*.ts'] },
       {
         env: { browser: true },
         files: [
-          'src/core/worker/frontend/feature/**/*.{tsx,jsx}',
-          'src/core/worker/frontend/feature/theme{,.test}.ts',
-          'tests/e2e/**/*.{ts,tsx}',
+          'src/core/worker/frontend/feature/effect-ui/entry.client.ts',
+          'src/core/worker/frontend/ui/dashboard/theme.ts',
+          'tests/e2e/**/*.ts',
         ],
       },
-      { env: { node: true }, files: ['*.ts', '**/*.test.{ts,tsx}', 'tests/**/*.{ts,tsx}'] },
+      { env: { node: true }, files: ['*.ts', '**/*.test.ts', 'tests/**/*.ts'] },
     ],
   },
-  plugins: [
-    reylo(),
-    effront({ application: './src/core/worker/frontend/feature/entry.effront.tsx' }),
-    effrontAlchemy({ worker: './src/core/worker/frontend/worker.ts' }),
-    ...effrontTailwind({ stylesheet: './src/core/worker/frontend/feature/styles/app.css' }),
-  ],
+  plugins: [reylo(), tailwindcss()],
   resolve: { tsconfigPaths: true },
   run: {
     tasks: {

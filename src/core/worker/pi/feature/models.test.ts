@@ -1,5 +1,5 @@
+import { describe, expect, test, vi } from '@effect/vitest'
 import { Array } from 'effect'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { makePiModels } from './models.ts'
 

@@ -39,8 +39,8 @@ export class ResourceStore extends Context.Service<ResourceStore, ResourceStoreS
                 return existing.value
               }
               // Each attempt needs cleanup on failure; successful children stay attached to the runtime scope.
-              // Provide this scope here because a caller's operation scope must not own cached resources.
               const attempt = yield* Scope.fork(scope)
+              // oxlint-disable-next-line rules/no-effect-provide -- The cache, not an individual caller, must own the initializer's acquired resources.
               const resource = yield* restore(Scope.provide(attempt)(initialize)).pipe(
                 Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(attempt, exit) : Effect.void)),
               )

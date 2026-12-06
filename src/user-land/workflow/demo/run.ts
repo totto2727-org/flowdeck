@@ -1,5 +1,5 @@
-import { QueryDatabaseBinding } from 'alchemy/Cloudflare/D1'
-import { DurableObject } from 'alchemy/Cloudflare/Workers'
+import { QueryDatabaseBinding } from '@alchemy.run/cloudflare/D1'
+import { DurableObject } from '@alchemy.run/cloudflare/Workers'
 import { Effect } from 'effect'
 
 import type { RunId } from '@/core/feature/workflow/domain/identity'
@@ -33,8 +33,12 @@ const commands = Effect.gen(function* () {
 // The complete layer starts once per durable object activation.
 const activate = Effect.gen(function* () {
   const runtime = yield* makeDemoRunRuntime
+  // oxlint-disable-next-line rules/no-effect-provide -- Register the Demo RPC callbacks with services acquired for this Durable Object activation.
   return commands.pipe(Effect.provide(runtime))
-}).pipe(Effect.provide(QueryDatabaseBinding))
+}).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- The Demo Durable Object's Alchemy constructor registers its D1 binding.
+  Effect.provide(QueryDatabaseBinding),
+)
 
 // Each logical run name resolves to one object. Checkpoints live in D1.
 export class FlowdeckRun extends DurableObject<FlowdeckRun>()('FlowdeckRun', activate) {}

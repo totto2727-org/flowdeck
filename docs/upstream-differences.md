@@ -43,8 +43,8 @@ Keep the exact upstream base and source comparison revision current when updatin
 
 ## Alchemy native D1 client
 
-- Upstream release: [`alchemy@2.0.0-beta.83`](https://www.npmjs.com/package/alchemy/v/2.0.0-beta.83), with the exact package integrity and patch hash recorded in `pnpm-lock.yaml`.
-- Patch: [`patches/alchemy@2.0.0-beta.83.patch`](../patches/alchemy@2.0.0-beta.83.patch).
+- Upstream release: [`@alchemy.run/cloudflare@2.0.0-beta.88`](https://www.npmjs.com/package/@alchemy.run/cloudflare/v/2.0.0-beta.88), with the exact package integrity and patch hash recorded in `pnpm-lock.yaml`.
+- Patch: [`patches/@alchemy.run__cloudflare@2.0.0-beta.88.patch`](../patches/@alchemy.run__cloudflare@2.0.0-beta.88.patch).
 - Purpose: Miniflare database tests receive a native D1 binding without Alchemy's Worker construction context for `QueryDatabaseBinding`. Production Workers and Durable Objects obtain their client through Alchemy's Effect construction APIs.
 - D1 scope: re-export the existing `makeQueryDatabaseClientFrom` from the D1 source entry point, emitted JavaScript, and declarations.
 - D1 runtime implementation: unchanged; no copied executor, private imports, fake Worker resources, or alternative batch implementation.

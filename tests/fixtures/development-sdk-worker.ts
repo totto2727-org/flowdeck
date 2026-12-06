@@ -1,7 +1,7 @@
-import { makeDurableObjectBridge } from 'alchemy/Cloudflare/Bridge'
-import { DurableObjectState } from 'alchemy/Cloudflare/Workers/DurableObjectState'
-import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers/WorkerRuntime'
-import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
+import { makeDurableObjectBridge } from '@alchemy.run/cloudflare/Bridge'
+import { DurableObjectState } from '@alchemy.run/cloudflare/Workers/DurableObjectState'
+import { WorkerEnvironment } from '@alchemy.run/cloudflare/Workers/WorkerRuntime'
+import { makeWorkerRuntimeContext } from '@alchemy.run/cloudflare/Workers/WorkerRuntimeContext'
 import { DurableObject } from 'cloudflare:workers'
 import { Context, Effect, Layer } from 'effect'
 
@@ -26,8 +26,10 @@ const constructor = Effect.gen(function* () {
   const environment = yield* WorkerEnvironment
   return Effect.gen(function* () {
     const state = yield* DurableObjectState
-    const sdk = yield* makePiSdk.pipe(Effect.provide(StoreLive), Effect.provideService(WorkerEnvironment, environment))
-    return yield* exposeSdkMethods(sdk, state.raw)
+    const host = Layer.merge(StoreLive, Layer.succeed(WorkerEnvironment, environment))
+    // oxlint-disable-next-line rules/no-effect-provide -- The test Durable Object constructor assembles the real Pi SDK against its own Workerd bindings and a persistence trap.
+    const sdk = yield* Effect.provide(makePiSdk, host)
+    return yield* exposeSdkMethods(sdk, state)
   })
 })
 

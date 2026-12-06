@@ -1,10 +1,11 @@
-import { Machine } from '@typeonce/effect-machine'
-import { Crypto, Effect, Schema } from 'effect'
+import { LocalMachine, Machine } from '@typeonce/effect-machine'
+import { Effect, Schema } from 'effect'
 
 import type { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { makeExecutionId } from '@/core/feature/workflow/domain/identity'
 import { JsonObject } from '@/core/feature/workflow/domain/model'
 import { projectMachineGraph } from '@/core/feature/workflow/graph'
+import { emptyEventPayload } from '@/core/feature/workflow/lifecycle'
 import { ResumeEvent, WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 
 import { demoVersion1 } from './input.ts'
@@ -12,6 +13,7 @@ import {
   approvalData,
   demoBoundary,
   demoBoundaryEvents,
+  demoInvokeServices,
   demoStates,
   demoStatus,
   demoRuntimeError,
@@ -33,8 +35,8 @@ export const demoVersion1Machine = Machine.make({
       Effect.gen(function* () {
         const checkpoint = yield* WorkflowCheckpoint
         yield* checkpoint.checkpoint([
-          { payload: {}, type: 'run.started' },
-          { type: 'node.started', ...nodeEvent('prepare', state.prepareExecutionId), payload: {} },
+          { payload: emptyEventPayload, type: 'run.started' },
+          { type: 'node.started', ...nodeEvent('prepare', state.prepareExecutionId), payload: emptyEventPayload },
         ])
         return {
           approvalExecutionId: yield* allocateExecution,
@@ -64,7 +66,6 @@ export const demoVersion1Machine = Machine.make({
       },
     },
     approval: { on: { Resume: { data: ({ state }) => approvalData(state), target: 'allocatingPublish' } } },
-    completed: {},
     prepare: {
       invoke: {
         input: ({ state }) => state,
@@ -105,17 +106,15 @@ export const demoVersion1Definition = {
     transitions: Machine.transitionDefinitions(demoVersion1Machine),
   }),
   program: Effect.gen(function* () {
-    const crypto = yield* Crypto.Crypto
     return {
       boundaryEvents: demoBoundaryEvents,
       decode: decodeDemoVersion1,
       encode: encodeDemoVersion1,
+      invokeServices: yield* demoInvokeServices,
       isReplyBoundary: demoBoundary,
       mapError: demoRuntimeError,
-      resume: (state: Machine.Snapshot<typeof demoVersion1States>) =>
-        Machine.resume(demoVersion1Machine, state).pipe(Effect.provideService(Crypto.Crypto, crypto)),
-      start: (_state: Machine.Snapshot<typeof demoVersion1States>) =>
-        Machine.start(demoVersion1Machine).pipe(Effect.provideService(Crypto.Crypto, crypto)),
+      resume: (state: Machine.Snapshot<typeof demoVersion1States>) => LocalMachine.resume(demoVersion1Machine, state),
+      start: () => LocalMachine.start(demoVersion1Machine),
       status: demoStatus,
     }
   }),

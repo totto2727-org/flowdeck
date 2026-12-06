@@ -1,7 +1,5 @@
-import { QueryDatabaseBinding } from 'alchemy/Cloudflare/D1'
-import type { DurableObjectState } from 'alchemy/Cloudflare/Workers'
-import type { RuntimeContext } from 'alchemy/RuntimeContext'
-import { Context, Effect, Layer } from 'effect'
+import { QueryDatabaseBinding } from '@alchemy.run/cloudflare/D1'
+import { Effect, Layer } from 'effect'
 
 import { PiRun } from '@/core/worker/pi/run'
 
@@ -12,11 +10,13 @@ export const DevelopmentRunLive = PiRun.make(
   Effect.gen(function* () {
     const runtime = yield* makeDevelopmentRunRuntime
     return Effect.gen(function* () {
-      // Build one service graph per activation and reuse it for native callbacks.
-      const ambient = yield* Effect.context<DurableObjectState | RuntimeContext>()
+      // The graph lives in the Durable Object activation Scope, not an individual request.
       const services = yield* Layer.build(runtime)
-      const context = Context.merge(ambient, services)
-      return yield* exposeDevelopmentCommands(services, context)
+      // oxlint-disable-next-line rules/no-effect-provide -- Construct the DO callbacks from the activation graph without capturing the request context.
+      return yield* exposeDevelopmentCommands.pipe(Effect.provideContext(services))
     })
-  }).pipe(Effect.provide(QueryDatabaseBinding)),
+  }).pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The Pi Durable Object's Alchemy constructor registers its D1 binding.
+    Effect.provide(QueryDatabaseBinding),
+  ),
 )

@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import { Context, Effect, Layer, Logger, References } from 'effect'
-import type { Crypto, Exit, Scope } from 'effect'
+import type { Exit, Scope } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 import { HttpRouter, HttpServerRequest } from 'effect/http'
 
 import type { WorkflowFailure } from '@/core/feature/workflow/services/failures'
@@ -22,16 +22,17 @@ const recordLogs = Effect.sync(() => {
 const request = HttpServerRequest.fromWeb(new Request('http://localhost/'))
 
 export const capture = <A, E>(
-  operation: Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | Crypto.Crypto>,
+  operation: Effect.Effect<A, E, HttpServerRequest.HttpServerRequest | SecureRandom.SecureRandom>,
 ): Effect.Effect<CapturedOperation<A, E>> =>
   Effect.gen(function* () {
     const { entries, logger } = yield* recordLogs
-    const exit = yield* operation.pipe(
-      Effect.exit,
-      Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-      Effect.provide(BrowserCrypto.layer),
-      Effect.provide(Logger.layer([logger])),
+    const runtime = Layer.mergeAll(
+      Layer.succeed(HttpServerRequest.HttpServerRequest, request),
+      SecureRandom.layerWebCrypto,
+      Logger.layer([logger]),
     )
+    // oxlint-disable-next-line rules/no-effect-provide -- This artificial HTTP execution boundary owns the request and per-call log capture.
+    const exit = yield* Effect.provide(Effect.exit(operation), runtime)
     return { entries, exit }
   })
 
@@ -47,6 +48,7 @@ export const getRuns = (
       resumeRun: listRuns,
     }
     const services = Layer.succeed(Workflows, workflows)
+    // oxlint-disable-next-line rules/no-effect-provide -- The handler must run real registered middleware against this scenario's failing Workflows service.
     const routes = ApiRoutes.pipe(HttpRouter.provideRequest(services))
     const handler = yield* Effect.acquireRelease(
       Effect.sync(() => HttpRouter.toWebHandler(routes)),

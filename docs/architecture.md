@@ -9,7 +9,7 @@ The current application is a local vertical-slice experiment, not a deployed ser
 ```mermaid
 flowchart TB
   Browser[Browser] --> Access[Cloudflare Access]
-  Access --> Web[Effront frontend\nflowdeck.totto2727.dev]
+  Access --> Web[Effect UI frontend\nflowdeck.totto2727.dev]
   Web -->|static service binding / Effect HttpClient| API[Control Worker\nEffect HTTP]
   API -->|single static typed RPC binding| Workflow[Workflow Integration Worker]
   Workflow -->|static typed RPC binding| Entry[Demo Workflow Worker Entry]
@@ -147,7 +147,7 @@ Alchemy owns native Worker HTTP and typed RPC bridges.
 Application RPC methods exchange Schema-validated JSON text, including successful values.
 Each service logs its original failure locally with an error ID and sends only an [RFC 9457 problem](rpc-boundaries.md).
 The parent creates a new local error with that problem as its cause; it does not reconstruct the child's exception or receive its stack.
-React and Playwright remain framework boundaries.
+Effect UI renders HTML in the frontend Worker. Playwright verifies the browser behavior.
 
 ### State-machine library and durable execution
 
@@ -308,8 +308,8 @@ Alarms, reconnecting runners, and environment-specific checkpoints are workflow 
 
 ## Frontend styling
 
-Application components use Tailwind utilities and the local shadcn/ui components.
-`src/core/worker/frontend/feature/styles/app.css` contains only Tailwind imports, shadcn theme mappings, and base configuration, not application selectors.
+The frontend uses Effect UI HTML and Kit components with Tailwind utilities.
+`src/core/worker/frontend/feature/styles/app.css` contains only Tailwind imports, theme tokens, and base configuration, not application selectors.
 Graph canvas dimensions and node coordinates come from persisted graph projections at runtime.
 These unbounded numeric values cannot be enumerated as statically discovered Tailwind classes, so the graph uses a documented inline geometry boundary while Tailwind controls its appearance, state, and interaction styling.
 Each unavoidable nonstandard implementation must document its purpose, rejected standard alternatives, and exact scope beside the code before review.
@@ -331,10 +331,11 @@ No code-removal automation exists in this experiment.
 The production hostname is `flowdeck.totto2727.dev`.
 Production declares a self-hosted Cloudflare Access application and references the existing reusable SAML policy through `FLOWDECK_ACCESS_POLICY_ID`.
 That policy is managed outside Flowdeck; this application does not create duplicate email allowlists or policy rules.
-The runtime checks trusted native Access admission and its audience before handling any Effront request, including ServerFns.
+The frontend checks trusted native Access admission and its audience before any request can use the page routes or asset binding.
 Caller-supplied identity headers grant no access.
 The private Control mutation routes reject browser Origin headers before parsing the body.
-Browser mutations use authenticated Effront ServerFns, which call Control through the server-side binding.
+Browser forms submit to same-origin Effect HTTP routes on the authenticated frontend. The frontend forwards validated commands through the native Control binding.
+See [non-functional requirements](non-functional-requirements.md) for the checked request budgets, field limits, and verification scope.
 A missing Access context returns 401, a wrong audience returns 403, and invalid audience configuration returns 503.
 Only the local composition boundary injects the development Access simulation.
 There is no public API token or browser-controlled bypass.
@@ -368,4 +369,4 @@ Production DNS, Access admission, and deployment behavior require a separate aut
 - [Vite+ migration and toolchain overrides](https://viteplus.dev/guide/migrate)
 
 The toolchain starts from `template/vite-plus-app` revision `f0b8dffb085518d10cd42729a10c11de08a1736b`.
-The Effront, shadcn, and multi-Worker composition references come from Projektor revision `a8dae3d5c54b1eb67e2d7f4dd095584b309ced3a`.
+The multi-Worker composition references Projektor revision `a8dae3d5c54b1eb67e2d7f4dd095584b309ced3a`.

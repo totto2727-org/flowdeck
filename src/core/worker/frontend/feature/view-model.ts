@@ -23,6 +23,10 @@ const EventCodec = DomainRunEvent.mapMembers(
 )
 const DetailCodec = Schema.Struct({ ...DomainRunDetail.fields, events: Schema.Array(EventCodec), run: RunCodec })
 
+export const RunView = Schema.toEncoded(RunCodec)
+export const WorkflowView = Schema.toEncoded(WorkflowCodec)
+export const RunDetailView = Schema.toEncoded(DetailCodec)
+
 /** The view uses official encoded representations without changing the rich domain types. */
 export type Run = typeof RunCodec.Encoded
 export type WorkflowSummary = typeof WorkflowCodec.Encoded

@@ -4,8 +4,8 @@ import { createModels } from '@earendil-works/pi-ai'
 import type { ToolCall } from '@earendil-works/pi-ai'
 import { AssistantEntry, createRegistry, Harness, MemoryStorage, ToolTask } from '@earendil-works/pi-durable'
 import type { SettledTask, TaskId, ToolTaskResult } from '@earendil-works/pi-durable'
+import { vi } from '@effect/vitest'
 import { Array, Function, Option } from 'effect'
-import { vi } from 'vite-plus/test'
 
 import { CONTAINER_BACKEND, createWorkspaceTools } from './workspace.ts'
 
@@ -127,6 +127,7 @@ export const replayWorkspaceTool = async (call: WorkspaceCase): Promise<Workspac
   registry.install({ name: 'workspace', tools: createWorkspaceTools(workspace, call.backendId) })
   const harness = await Harness.open(new MemoryStorage(), { models: createModels(), registry }, context)
   try {
+    // oxlint-disable-next-line rules/no-empty-object -- The SDK takes an options record for each backend ID; this case uses native defaults.
     const { execute } = createPiTools({ exec: { [call.backendId]: {} }, workspace })
     return await runConversation(harness, execute, call)
   } finally {

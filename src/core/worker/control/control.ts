@@ -1,4 +1,4 @@
-import { makeRpcStub, WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
+import { makeRpcStub, WorkerEnvironment } from '@alchemy.run/cloudflare/Workers'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
 
@@ -41,6 +41,7 @@ export const makeControl = Effect.gen(function* () {
       rpc.listWorkflows().pipe(rpcCall('Workflow.listWorkflows'), Effect.flatMap(decodeWorkflowsResponse)),
     resumeRun: (runId) => rpc.resumeRun(runId).pipe(rpcCall('Workflow.resumeRun'), Effect.flatMap(decodeResumedRun)),
   }
+  // oxlint-disable-next-line rules/no-effect-provide -- The Control router installs the static Workflow RPC adapter while resolving its native binding per request.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(Layer.succeed(Workflows, workflows)))
   const http = yield* HttpRouter.toHttpEffect(routes)
   return { fetch: http.pipe(Effect.orDie) }

@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Cause, Effect } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { Conflict, ExternalError, StorageConflict } from '@/core/feature/workflow/domain/errors'
 import { rpcResponse, rpcResult } from '@/core/feature/workflow/rpc/boundary'

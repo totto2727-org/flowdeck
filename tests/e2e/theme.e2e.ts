@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 
+const noThemeControls = 0
+
 const themeControls = (page: Page): { root: Locator; toggle: Locator } => ({
   root: page.locator('html'),
   toggle: page.getByRole('button', { exact: true, name: 'Dark mode' }),
@@ -19,7 +21,7 @@ const defaultTheme = async (page: Page, info: TestInfo): Promise<void> => {
   await page.goto('/')
   const { root, toggle } = themeControls(page)
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  await expect(root).toHaveCSS('background-color', 'rgb(16, 23, 20)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 23, 20)')
   await expect(toggle).toBeEnabled()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await page.screenshot({ fullPage: true, path: info.outputPath('default-dark.png') })
@@ -30,7 +32,7 @@ const chooseLightAndReload = async (page: Page, info: TestInfo): Promise<void> =
   await toggle.click()
   await expect(root).toHaveAttribute('data-theme', 'light')
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await expect(root).toHaveCSS('background-color', 'rgb(247, 249, 248)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 249, 248)')
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'light')
   await expect(toggle).toBeEnabled()
@@ -51,7 +53,7 @@ test('defaults to dark even with a light OS preference and persists explicit the
   await defaultTheme(page, info)
   await chooseLightAndReload(page, info)
   await chooseDarkFromKeyboardAndReload(page)
-  expect(errors).toEqual([])
+  expect(errors).toStrictEqual([])
 })
 
 test('saved light preference is applied without hydration errors', async ({ page }) => {
@@ -63,7 +65,7 @@ test('saved light preference is applied without hydration errors', async ({ page
   const { root, toggle } = themeControls(page)
   await expect(root).toHaveAttribute('data-theme', 'light')
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  expect(errors).toEqual([])
+  expect(errors).toStrictEqual([])
 })
 
 const openWithoutStorage = async (page: Page): Promise<void> => {
@@ -87,7 +89,7 @@ test('blocked browser storage does not prevent theme switching', async ({ page }
   await expect(root).toHaveAttribute('data-theme', 'light')
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'dark')
-  expect(errors).toEqual([])
+  expect(errors).toStrictEqual([])
 })
 
 test.describe('without JavaScript', () => {
@@ -96,7 +98,12 @@ test.describe('without JavaScript', () => {
     await page.goto('/')
     const { root, toggle } = themeControls(page)
     await expect(root).toHaveAttribute('data-theme', 'dark')
-    await expect(root).toHaveCSS('background-color', 'rgb(16, 23, 20)')
-    await expect(toggle).toBeDisabled()
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 23, 20)')
+    await expect(toggle).toHaveCount(noThemeControls)
+    await page.keyboard.press('Tab')
+    const skip = page.getByRole('link', { name: 'Skip to dashboard' })
+    await expect(skip).toBeFocused()
+    await skip.press('Enter')
+    await expect(page.getByRole('main')).toBeFocused()
   })
 })

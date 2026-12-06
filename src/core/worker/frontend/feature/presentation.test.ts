@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Option, Predicate, String } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import type { ExecutionId, NodeId } from '@/core/feature/workflow/domain/identity'
 import type { RunStatus, Shapes } from '@/core/feature/workflow/domain/model'
@@ -32,7 +32,7 @@ const event = (
   eventId: `event_00000000-0000-4000-8000-${String.padStart(idSuffixLength, '0')(`${sequence}`)}`,
   executionId,
   nodeId,
-  payload: {},
+  payload: { revision: 1 },
   runId,
   sequence,
   type: 'node.succeeded',
@@ -82,7 +82,7 @@ describe('workflow events', () => {
     const runEvent: RunEvent = {
       createdAt,
       eventId: 'event_00000000-0000-4000-8000-000000000004',
-      payload: {},
+      payload: { revision: 1 },
       runId,
       sequence: 1,
       type: 'run.started',
@@ -136,7 +136,10 @@ describe('display formatting', () => {
   })
 
   test('preserves payload property order in formatted JSON', () => {
-    // Exercise the insertion order seen in the event payload.
-    expect(renderJson({ state: 'Waiting', revision: 2 })).toBe('{\n  "state": "Waiting",\n  "revision": 2\n}')
+    const payload = Object.fromEntries<string | number>([
+      ['state', 'Waiting'],
+      ['revision', 2],
+    ])
+    expect(renderJson(payload)).toBe('{\n  "state": "Waiting",\n  "revision": 2\n}')
   })
 })

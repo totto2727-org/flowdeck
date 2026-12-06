@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { ConfigProvider, Effect, Function } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { HttpStatus } from '@/share/feature/http/status'
 
@@ -61,7 +60,7 @@ describe('frontend Access admission', () => {
 
 describe('frontend Access environment', () => {
   const invalidAudience = 42
-  live.each([{}, { FLOWDECK_ACCESS_AUD: '' }, { FLOWDECK_ACCESS_AUD: invalidAudience }])(
+  live.each([{ CONTROL: 'unrelated binding' }, { FLOWDECK_ACCESS_AUD: '' }, { FLOWDECK_ACCESS_AUD: invalidAudience }])(
     'fails closed when application configuration is missing or invalid: %j',
     (environment) =>
       Effect.gen(function* () {
@@ -98,7 +97,7 @@ describe('production Access resource inputs', () => {
 
   live('requires an existing policy rather than creating a fallback', () =>
     Effect.gen(function* () {
-      const provider = ConfigProvider.fromUnknown({})
+      const provider = ConfigProvider.fromUnknown({ FLOWDECK_ACCESS_AUD: production.aud })
       const error = yield* Effect.flip(accessPolicyId.parse(provider))
       expect(error).toHaveProperty('_tag', 'ConfigError')
     }),

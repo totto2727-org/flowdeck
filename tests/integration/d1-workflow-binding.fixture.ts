@@ -1,11 +1,11 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import { Effect, Layer } from 'effect'
-import { TestCrypto } from 'effect/testing'
+import { SecureRandom } from 'effect/crypto'
 
 import { DevelopmentWorkflowBinding, WorkflowBinding } from '@/bridge/workflow/user-land/feature/workflow-binding'
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 import { Store } from '@/core/feature/workflow/services/store'
 import type { StoreService } from '@/core/feature/workflow/services/store'
+import { deterministicSecureRandom } from '@/share/feature/identity/test-random.fixture'
 import { resumeRun, startRun } from '@/user-land/workflow/demo/feature/demo'
 
 const unavailable = (): Effect.Effect<never, ExternalError> =>
@@ -22,16 +22,15 @@ export const unavailableDevelopmentBinding = Layer.succeed(DevelopmentWorkflowBi
   start: unavailable,
 })
 
-export const testBinding = (freshStore: Effect.Effect<StoreService>): Layer.Layer<WorkflowBinding> =>
-  Layer.succeed(WorkflowBinding, {
-    resume: (runId) =>
-      Effect.flatMap(freshStore, (persisted) =>
-        resumeRun(runId).pipe(Effect.provideService(Store, persisted), Effect.provide(BrowserCrypto.layer)),
-      ),
-    start: (runId) =>
-      Effect.flatMap(freshStore, (persisted) =>
-        startRun(runId).pipe(Effect.provideService(Store, persisted), Effect.provide(BrowserCrypto.layer)),
-      ),
+export const testBinding = (freshStore: Effect.Effect<StoreService>): Layer.Layer<WorkflowBinding> => {
+  const worker = Layer.merge(Layer.effect(Store, freshStore), SecureRandom.layerWebCrypto)
+  const execute = <A, E>(operation: Effect.Effect<A, E, Store | SecureRandom.SecureRandom>): Effect.Effect<A, E> =>
+    // oxlint-disable-next-line rules/no-effect-provide -- Each simulated independent workflow Worker call must reload its Store from real D1.
+    Effect.provide(operation, worker)
+  return Layer.succeed(WorkflowBinding, {
+    resume: (runId) => execute(resumeRun(runId)),
+    start: (runId) => execute(startRun(runId)),
   })
+}
 
-export const testCrypto = TestCrypto.layer('flowdeck-api').pipe(Layer.provide(BrowserCrypto.layer))
+export const testCrypto = deterministicSecureRandom('flowdeck-api')

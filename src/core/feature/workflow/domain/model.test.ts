@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, DateTime, Result, Schema, SemVer } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { CreateRun, GraphDefinition, NodeShape, Run, RunEvent, RunState, WorkflowVersion } from './model.ts'
 
@@ -17,20 +17,20 @@ const run = {
   graphId: 'demo-1_0_0-graph-1',
   revision: 1,
   runId: `run_${uuid}`,
-  snapshot: {},
+  snapshot: { active: 'approval' },
   status: 'waiting',
   updatedAt: '2026-10-24T00:00:00.000Z',
   workflowId: 'demo',
   workflowVersion: '1.0.0',
 } as const
-const state = { revision: 1, runId: run.runId, snapshot: {} }
+const state = { revision: 1, runId: run.runId, snapshot: run.snapshot }
 const event = {
   attempt: 1,
   createdAt: run.createdAt,
   eventId: `event_${uuid}`,
   executionId: `execution_${uuid}`,
   nodeId: 'prepare',
-  payload: {},
+  payload: { source: 'fixture' },
   runId: run.runId,
   sequence: 1,
   type: 'node.started',
@@ -87,7 +87,7 @@ describe('workflow event wire contracts', () => {
       const input = {
         createdAt: event.createdAt,
         eventId: event.eventId,
-        payload: {},
+        payload: { source: 'fixture' },
         runId: event.runId,
         sequence: 1,
         type,

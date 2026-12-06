@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { Effect, Schema } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 import { RunId } from '@/core/feature/workflow/domain/identity'

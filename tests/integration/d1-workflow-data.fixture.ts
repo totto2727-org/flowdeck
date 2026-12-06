@@ -29,7 +29,7 @@ export const newRun = (runId: string, version: WorkflowVersion = version1): Effe
     }
   })
 
-export const command = (overrides: Partial<CommitCommand> = {}): CommitCommand => ({
+export const command = (overrides?: Partial<CommitCommand>): CommitCommand => ({
   commitId: 'commit_00000000-0000-4000-8000-000000000001',
   events: [
     {
@@ -38,7 +38,7 @@ export const command = (overrides: Partial<CommitCommand> = {}): CommitCommand =
       eventId: 'event_00000000-0000-4000-8000-000000000001',
       executionId: 'execution_00000000-0000-4000-8000-000000000001',
       nodeId: 'prepare',
-      payload: {},
+      payload: { input: 'draft' },
       type: 'node.started',
     },
   ],

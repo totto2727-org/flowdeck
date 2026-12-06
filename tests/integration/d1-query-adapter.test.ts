@@ -1,8 +1,7 @@
-import { live } from '@effect/vitest'
+import { expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { defineQuery } from '@totto2727/reylo'
 import { QueryDecodeError, QueryExecutor } from '@totto2727/reylo/effect'
 import { Data, Effect, Exit, Fiber, Predicate } from 'effect'
-import { expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 import { execute } from '@/core/feature/workflow/services/database'
@@ -59,9 +58,11 @@ live('uses the published Reylo decoder and captured Alchemy executor despite a c
     )
     const expected = { active: true, document: { name: 'Flowdeck' } }
     const observed = yield* result
-    const underConflictingContext = yield* result.pipe(
-      Effect.provideService(QueryExecutor, { dialect: 'sqlite', execute: unexpected }),
-    )
+    // oxlint-disable-next-line rules/no-effect-provide -- Deliberate caller executor substitution must not change the captured D1 query service.
+    const underConflictingContext = yield* Effect.provideService(result, QueryExecutor, {
+      dialect: 'sqlite',
+      execute: unexpected,
+    })
     expect([observed, underConflictingContext]).toStrictEqual([expected, expected])
     expect(unexpected).not.toHaveBeenCalled()
   }),

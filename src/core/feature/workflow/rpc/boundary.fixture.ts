@@ -1,6 +1,6 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { Effect, Logger, References, Schema } from 'effect'
-import type { Crypto, Exit } from 'effect'
+import { Effect, Layer, Logger, References, Schema } from 'effect'
+import type { Exit } from 'effect'
+import { SecureRandom } from 'effect/crypto'
 
 import { ExternalError } from '@/core/feature/workflow/domain/errors'
 
@@ -10,17 +10,17 @@ import { RemoteWorkerError, Rfc9457ProblemDetailsSchema } from './problem.ts'
 type LoggedEntry = Logger.Options<unknown> & Readonly<{ annotations: Readonly<Record<string, unknown>> }>
 type Captured<R, E> = Readonly<{ entries: LoggedEntry[]; exit: Exit.Exit<R, E> }>
 
-export const capture = <A, E>(operation: Effect.Effect<A, E, Crypto.Crypto>): Effect.Effect<Captured<A, E>> =>
+export const capture = <A, E>(
+  operation: Effect.Effect<A, E, SecureRandom.SecureRandom>,
+): Effect.Effect<Captured<A, E>> =>
   Effect.gen(function* () {
     const entries: LoggedEntry[] = []
     const logger = Logger.make((entry) => {
       entries.push({ ...entry, annotations: entry.fiber.getRef(References.CurrentLogAnnotations) })
     })
-    const exit = yield* operation.pipe(
-      Effect.exit,
-      Effect.provide(BrowserCrypto.layer),
-      Effect.provide(Logger.layer([logger])),
-    )
+    const runtime = Layer.merge(SecureRandom.layerWebCrypto, Logger.layer([logger]))
+    // oxlint-disable-next-line rules/no-effect-provide -- The simulated child RPC boundary captures logs independently of the parent test.
+    const exit = yield* Effect.provide(Effect.exit(operation), runtime)
     return { entries, exit }
   })
 

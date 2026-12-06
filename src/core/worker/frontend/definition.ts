@@ -1,5 +1,5 @@
-import { Worker } from 'alchemy/Cloudflare/Workers'
-import type { WorkerServices } from 'alchemy/Cloudflare/Workers'
+import { Worker } from '@alchemy.run/cloudflare/Workers/Worker'
+import type { WorkerServices } from '@alchemy.run/cloudflare/Workers/Worker'
 import type { HttpEffect } from 'alchemy/Http'
 import type { RuntimeContext } from 'alchemy/RuntimeContext'
 

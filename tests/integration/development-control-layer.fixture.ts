@@ -24,6 +24,8 @@ export const workflowControlLayer = ({ execute, store }: Fixture): Layer.Layer<W
   })
   const fallback = Layer.succeed(WorkflowBinding, { resume: offline, start: offline })
   const services = Layer.mergeAll(Layer.succeed(Store, store), development, fallback, developmentApiCrypto)
-  const registry = Layer.effect(WorkflowRegistry, makeWorkflowRegistry)
-  return Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(registry), Layer.provide(services))
+  // oxlint-disable-next-line rules/no-effect-provide -- The development Control fixture registers its own workflow and intentionally disconnected demo.
+  const registry = Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(Layer.provideMerge(services))
+  // oxlint-disable-next-line rules/no-effect-provide -- Capture the fixture registry, its current store and deterministic request identifiers together.
+  return Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(registry))
 }

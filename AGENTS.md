@@ -5,10 +5,11 @@
 This file serves contributors and maintainers.
 The ownership map and workflow addition rules are in [architecture](docs/architecture.md) and the [workflow addition checklist](docs/add-workflow.md).
 Flowdeck is one private Vite+ application and one Alchemy project.
-The application uses Effect 4, Effront, shadcn/ui, Cloudflare Workers, Durable Objects, and Reylo SQL queries with a shared D1 database.
+The application uses Effect 4, Effect UI, Cloudflare Workers, Durable Objects, and Reylo SQL queries with a shared D1 database.
 
 - `src/core/worker/frontend/`: Frontend entry, Access implementations, and frontend-only features.
-- `src/core/worker/frontend/feature/`: Effront pages, ServerFns, dashboard, graph, and shadcn components.
+- `src/core/worker/frontend/feature/`: Native HTTP routes, request adapters, and frontend styles.
+- `src/core/worker/frontend/ui/`: Effect UI dashboard, graph, and theme controls.
 - `src/core/worker/control/`: Control entry and HTTP routes, with one static binding to the integration Worker.
 - `src/bridge/workflow/bridge/worker.ts`: Workflow integration entry point.
 - `src/bridge/workflow/`: Catalog, run commands, and fixed per-workflow bindings.
@@ -110,7 +111,7 @@ Any unavoidable lower-level provide must explain the runtime constraint and why 
 Prefer Alchemy's Effect APIs over direct Cloudflare platform calls.
 Use `raw` only at a necessary interoperability boundary, with a detailed explanation of the missing Effect API, the native consumer, and the scope of native access.
 Do not use `raw` to recreate execution behavior already supplied by Alchemy or Effect.
-Prefer the established Effect, Effront, and Effect HTTP extension points over custom function wrappers or argument-based dependency injection.
+Prefer the established Effect, Effect UI, and Effect HTTP extension points over custom function wrappers or argument-based dependency injection.
 Define HTTP interception, error translation, and failure logging as registered Middleware.
 Log failures once at each service's outer operation boundary, retaining the original cause and stack in that service's logs rather than logging again in storage adapters.
 Treat RPC as an external API boundary: validate requests and return only Schema-encoded JSON text.
@@ -208,9 +209,10 @@ See [Workflow graphs](docs/workflow-graphs.md) for graph construction, execution
 
 ## Frontend and infrastructure
 
-Use Effront and the shadcn Base UI components referenced in `SHADCN.md`.
-Use Tailwind utilities and components for application styling.
-Keep `src/core/worker/frontend/feature/styles/app.css` limited to Tailwind imports and shadcn theme tokens and base configuration.
+Use Effect UI HTML and Kit with native links and forms.
+Render dashboard data in the Worker and mount the theme control separately.
+Use Tailwind utilities for application styling.
+Keep `src/core/worker/frontend/feature/styles/app.css` limited to Tailwind imports, theme tokens, and base configuration.
 Do not add application-specific selectors or global component styles there.
 Do not write application-specific raw CSS when Tailwind utilities or normal components can express it.
 For a structurally unavoidable exception, document its purpose, why standard alternatives cannot satisfy the requirement, why the chosen solution is appropriate, and its exact scope beside the implementation.

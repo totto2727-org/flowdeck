@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, expectTypeOf, live } from '@effect/vitest'
 import { Array, Effect, Layer } from 'effect'
-import { expect, expectTypeOf } from 'vite-plus/test'
 
 import { D1StoreLive } from '@/core/feature/workflow/services/d1-store'
 import { DatabaseQueries } from '@/core/feature/workflow/services/database-queries'
@@ -14,8 +13,10 @@ import { command, d1Fixture, demoWorkflowName, newRun, primaryGraph, version1 } 
 const composedStore = Effect.gen(function* () {
   const fixture = yield* d1Fixture
   const queries = yield* fixture.freshQueries()
+  // oxlint-disable-next-line rules/no-effect-provide -- This tests independent construction from an externally acquired DatabaseQueries service.
   const layer = D1StoreLive.pipe(Layer.provide(Layer.succeed(DatabaseQueries, queries)))
-  const store = yield* Store.pipe(Effect.provide(layer))
+  // oxlint-disable-next-line rules/no-effect-provide -- Construct the Store without granting the caller the raw D1 binding.
+  const store = yield* Effect.provide(Store, layer)
   const initial = yield* newRun(command().runId)
   yield* store.create(initial, primaryGraph, demoWorkflowName)
   return { initial, store }
@@ -41,7 +42,8 @@ live('captures an externally composed query service without requiring a database
 const capturedWorkflows = Effect.gen(function* () {
   const fixture = yield* d1Fixture
   const layer = workflowsLayer(fixture.store, fixture.freshStore)
-  return yield* Workflows.pipe(Effect.provide(layer))
+  // oxlint-disable-next-line rules/no-effect-provide -- Test separately constructed Workflows methods with no request services after initialization.
+  return yield* Effect.provide(Workflows, layer)
 })
 
 live('captures dependencies for listing and creating runs without request services', () =>

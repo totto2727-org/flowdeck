@@ -1,11 +1,10 @@
-import { BrowserCrypto } from '@effect/platform-browser'
 import { Effect, Layer } from 'effect'
-import type { Crypto } from 'effect'
-import { TestCrypto } from 'effect/testing'
+import { SecureRandom } from 'effect/crypto'
 
 import { PiSandbox } from '@/core/feature/pi/sandbox'
 import { Store, EventRange } from '@/core/feature/workflow/services/store'
 import type { StoreService } from '@/core/feature/workflow/services/store'
+import { deterministicSecureRandom } from '@/share/feature/identity/test-random.fixture'
 import {
   developmentGraph,
   resumeDevelopmentRun,
@@ -16,7 +15,7 @@ import { openD1WorkflowTestDatabase } from './d1-workflow-database.fixture.ts'
 import { makePiHarness } from './development-pi.fixture.ts'
 import { makeInitialRun } from './development-snapshot.fixture.ts'
 
-type DevelopmentContext = Store | PiSandbox | Crypto.Crypto
+type DevelopmentContext = Store | PiSandbox | SecureRandom.SecureRandom
 type Execute = <A, E>(
   operation: Effect.Effect<A, E, DevelopmentContext>,
   provided?: StoreService,
@@ -27,11 +26,13 @@ const makeExecute =
   (operation, provided) =>
     Effect.gen(function* () {
       const store = provided ?? (yield* freshStore)
-      return yield* operation.pipe(
-        Effect.provideService(Store, store),
-        Effect.provideService(PiSandbox, getSandbox()),
-        Effect.provide(BrowserCrypto.layer),
+      const runtime = Layer.mergeAll(
+        Layer.succeed(Store, store),
+        Layer.succeed(PiSandbox, getSandbox()),
+        SecureRandom.layerWebCrypto,
       )
+      // oxlint-disable-next-line rules/no-effect-provide -- The scenario starts or resumes using its own live D1 or failure-injected Store and mock Pi harness.
+      return yield* Effect.provide(operation, runtime)
     })
 
 export const openDevelopmentFixture = Effect.gen(function* () {
@@ -57,4 +58,4 @@ export const openDevelopmentFixture = Effect.gen(function* () {
   }
 })
 
-export const developmentApiCrypto = TestCrypto.layer('development-api').pipe(Layer.provide(BrowserCrypto.layer))
+export const developmentApiCrypto = deterministicSecureRandom('development-api')

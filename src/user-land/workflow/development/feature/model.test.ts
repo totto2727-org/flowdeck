@@ -1,13 +1,17 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { Array, Data, Effect, Option, Predicate, Schema, String } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { CommandId, SessionId, TurnReceipt, TurnRequest } from '@/core/feature/pi/model'
 
 import { DevelopmentMachine, DevelopmentStates } from './development-machine.ts'
-import { DevelopmentSnapshot, DevelopmentSnapshotJson, initialDevelopmentSnapshot } from './development.ts'
-import { developmentVersion, PublicRepository } from './input.ts'
+import {
+  DevelopmentSnapshot,
+  DevelopmentSnapshotJson,
+  developmentWorkflow,
+  initialDevelopmentSnapshot,
+} from './development.ts'
+import { DevelopmentTask, developmentVersion, PublicRepository } from './input.ts'
 
 const decodeCommandId = Schema.decodeEffect(CommandId)
 const decodeTurnRequest = Schema.decodeEffect(TurnRequest)
@@ -17,6 +21,8 @@ const decodeSessionId = Schema.decodeUnknownEffect(SessionId)
 const isTurnRequest = Schema.is(TurnRequest)
 const isNativeSnapshot = Schema.is(DevelopmentSnapshot)
 const isRepository = Schema.is(PublicRepository)
+const isTask = Schema.is(DevelopmentTask)
+const decodeTask = Schema.decodeEffect(DevelopmentTask)
 const isDecodeError = Predicate.isTagged('MachineSchemaDecodeError')
 
 const encodeDevelopmentSnapshot = Schema.encodeEffect(DevelopmentSnapshotJson)
@@ -39,6 +45,20 @@ const decodeRepository = Schema.decodeEffect(repositoryCodec)
 const encodeRepository = Schema.encodeEffect(repositoryCodec)
 const commandId = 'command_3d360c7a-4b1a-4df3-9633-861a220bf5b7'
 const legacyCommandId = 'run:verify:1'
+
+live('uses the advertised task limit without trimming the accepted text', () =>
+  Effect.gen(function* () {
+    const taskLimit = 16_000
+    const task = Array.findFirst(developmentWorkflow.inputs, ({ name }) => name === 'task').pipe(Option.getOrThrow)
+    expect(task.maxLength).toBe(taskLimit)
+    const taskAtLimit = String.repeat(task.maxLength)('編')
+    expect(isTask(taskAtLimit)).toBe(true)
+    expect(isTask(`${taskAtLimit}追加`)).toBe(false)
+    expect(isTask(' \t\n ')).toBe(false)
+    const taskWithWhitespace = '  Keep this formatting.\n'
+    expect(yield* decodeTask(taskWithWhitespace)).toBe(taskWithWhitespace)
+  }),
+)
 
 describe('development operation wire schemas', () => {
   test('rejects an empty prompt with the official nonempty string schema', () => {

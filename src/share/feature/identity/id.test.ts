@@ -1,8 +1,8 @@
-import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { describe, expect, layer, live, test } from '@effect/vitest'
 import { Effect, Result, Schema } from 'effect'
-import { TestCrypto } from 'effect/testing'
-import { describe, expect, test } from 'vite-plus/test'
+import { SecureRandom } from 'effect/crypto'
+
+import { deterministicSecureRandom } from '@/share/feature/identity/test-random.fixture'
 
 import { makePrefixedUUIDv4, UserDefinedId } from './id.ts'
 
@@ -78,21 +78,6 @@ describe('prefixed cryptographic random identities', () => {
     expect(Schema.is(repository.schema)(`run_${uuid}`)).toBe(false)
   })
 
-  live('keeps factories independent and generates a fresh ID when their Effects are rerun', () =>
-    Effect.gen(function* () {
-      const task = makePrefixedUUIDv4('task')
-      const nextRepository = repository.make
-      const [first, second, taskId] = yield* Effect.all([nextRepository, nextRepository, task.make]).pipe(
-        Effect.provide(BrowserCrypto.layer),
-      )
-      expect(first).not.toBe(second)
-      const repositoryId = Schema.is(repository.schema)
-      const taskIdentity = Schema.is(task.schema)
-      expect([repositoryId(first), repositoryId(second), taskIdentity(taskId)]).toStrictEqual([true, true, true])
-      expect([repositoryId(taskId), taskIdentity(first)]).toStrictEqual([false, false])
-    }),
-  )
-
   test.each(identityCases)('round-trips $kind and uses the official v4 check for its suffix', (scenario) => {
     const { decode, encode, identity, kind } = scenario
     const id = `${kind}_${uuid}`
@@ -112,50 +97,67 @@ describe('prefixed cryptographic random identities', () => {
   })
 })
 
-describe('cryptographic identity generation with explicit Effect services', () => {
-  live.each(prefixes)('generates valid distinct %s IDs through the real Crypto layer', (kind) =>
-    Effect.gen(function* () {
-      const { schema, make } = makePrefixedUUIDv4(kind)
-      const [first, second] = yield* Effect.all([make, make]).pipe(Effect.provide(BrowserCrypto.layer))
-      expect(first).not.toBe(second)
-      expect([first, second].every(Schema.is(schema))).toBe(true)
-    }),
-  )
+layer(SecureRandom.layerWebCrypto, { excludeTestServices: true })(
+  'cryptographic identity generation with explicit Effect services',
+  (it) => {
+    it.effect('keeps factories independent and generates a fresh ID when their Effects are rerun', () =>
+      Effect.gen(function* () {
+        const task = makePrefixedUUIDv4('task')
+        const nextRepository = repository.make
+        const [first, second, taskId] = yield* Effect.all([nextRepository, nextRepository, task.make])
+        expect(first).not.toBe(second)
+        const repositoryId = Schema.is(repository.schema)
+        const taskIdentity = Schema.is(task.schema)
+        expect([repositoryId(first), repositoryId(second), taskIdentity(taskId)]).toStrictEqual([true, true, true])
+        expect([repositoryId(taskId), taskIdentity(first)]).toStrictEqual([false, false])
+      }),
+    )
 
-  live.each(identityCases)('keeps the constructed $kind generator usable without a caller Crypto service', (scenario) =>
-    Effect.gen(function* () {
-      const { decode, encode, identity } = scenario
-      const { makeGenerator } = identity
-      const generate = yield* makeGenerator.pipe(Effect.provide(BrowserCrypto.layer))
-      const first = yield* generate()
-      const second = yield* generate()
-      expect(first).not.toBe(second)
-      expect([decode(first), decode(second), encode(first), encode(second)]).toStrictEqual([
-        Result.succeed(first),
-        Result.succeed(second),
-        Result.succeed(first),
-        Result.succeed(second),
-      ])
-    }),
-  )
+    it.effect.each(prefixes)('generates valid distinct %s IDs through the real Crypto layer', (kind) =>
+      Effect.gen(function* () {
+        const { schema, make } = makePrefixedUUIDv4(kind)
+        const [first, second] = yield* Effect.all([make, make])
+        expect(first).not.toBe(second)
+        expect([first, second].every(Schema.is(schema))).toBe(true)
+      }),
+    )
 
-  live('uses the Crypto service supplied at execution time and supports deterministic TestCrypto', () =>
-    Effect.gen(function* () {
-      const { schema, make } = makePrefixedUUIDv4('test')
-      const generate = Effect.all([make, make])
-      const runWithSeed = (
-        seed: string,
-      ): Effect.Effect<Effect.Success<typeof generate>, Effect.Error<typeof generate>> =>
-        generate.pipe(Effect.provide(TestCrypto.layer(seed)), Effect.provide(BrowserCrypto.layer))
-      const [first, sameSeed, otherSeed] = yield* Effect.all([
-        runWithSeed('first-seed'),
-        runWithSeed('first-seed'),
-        runWithSeed('other-seed'),
-      ])
-      expect(sameSeed).toStrictEqual(first)
-      expect(otherSeed).not.toStrictEqual(first)
-      expect(first[0]).not.toBe(first[1])
-      expect(first.every(Schema.is(schema))).toBe(true)
-    }),
-  )
-})
+    it.effect.each(identityCases)(
+      'keeps the constructed $kind generator usable without a caller Crypto service',
+      (scenario) =>
+        Effect.gen(function* () {
+          const { decode, encode, identity } = scenario
+          const { makeGenerator } = identity
+          const generate = yield* makeGenerator
+          const first = yield* generate()
+          const second = yield* generate()
+          expect(first).not.toBe(second)
+          expect([decode(first), decode(second), encode(first), encode(second)]).toStrictEqual([
+            Result.succeed(first),
+            Result.succeed(second),
+            Result.succeed(first),
+            Result.succeed(second),
+          ])
+        }),
+    )
+  },
+)
+
+live('uses the SecureRandom service supplied at execution time and supports deterministic test randomness', () =>
+  Effect.gen(function* () {
+    const { schema, make } = makePrefixedUUIDv4('test')
+    const generate = Effect.all([make, make])
+    const runWithSeed = (seed: string): Effect.Effect<Effect.Success<typeof generate>, Effect.Error<typeof generate>> =>
+      // oxlint-disable-next-line rules/no-effect-provide -- The same generator must run with independent fake random providers to compare equal and unequal seeds.
+      Effect.provide(generate, deterministicSecureRandom(seed))
+    const [first, sameSeed, otherSeed] = yield* Effect.all([
+      runWithSeed('first-seed'),
+      runWithSeed('first-seed'),
+      runWithSeed('other-seed'),
+    ])
+    expect(sameSeed).toStrictEqual(first)
+    expect(otherSeed).not.toStrictEqual(first)
+    expect(first[0]).not.toBe(first[1])
+    expect(first.every(Schema.is(schema))).toBe(true)
+  }),
+)

@@ -25,9 +25,11 @@ export const workflowsLayer = (
 ): Layer.Layer<Workflows> => {
   const bindings = Layer.mergeAll(testBinding(freshStore), unavailableDevelopmentBinding)
   const workflows = Predicate.isNullish(registry)
-    ? Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(Layer.provide(bindings))
+    ? // oxlint-disable-next-line rules/no-effect-provide -- Without a test-supplied registry, resolve the real native workflow bindings for this database.
+      Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(Layer.provide(bindings))
     : Layer.succeed(WorkflowRegistry, registry)
   const services = Layer.mergeAll(workflows, Layer.succeed(Store, store), testCrypto)
+  // oxlint-disable-next-line rules/no-effect-provide -- Construct the Workflows capability against the selected registry and its scenario-owned D1 store.
   return Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(services))
 }
 
@@ -37,6 +39,7 @@ export const makeApi = (
   registry?: Readonly<RegisteredWorkflow[]>,
 ): WebHandler => {
   const work = workflowsLayer(store, freshStore, registry)
+  // oxlint-disable-next-line rules/no-effect-provide -- Each paired API handler dispatches only through its scenario’s workflow registry and database.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(work))
   return HttpRouter.toWebHandler(routes)
 }

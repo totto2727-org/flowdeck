@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { Effect, Schema, SemVer } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import { RunDetail } from '@/core/feature/workflow/domain/model'
 import type { RegisteredWorkflow, WorkflowExecutor } from '@/core/feature/workflow/services/workflow-definition'

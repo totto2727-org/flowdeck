@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Array, Effect, Option } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import type { D1Client } from '@/core/feature/d1/client'
 
@@ -58,13 +57,13 @@ const observeNativeStorage = Effect.gen(function* () {
   return { storage, trace }
 })
 
-live('commits with two native prepares and one batch without reads, then loads with one read', () =>
+live('commits with one native batch and no separate reads, then loads with one read', () =>
   Effect.gen(function* () {
     const { storage, trace } = yield* observeNativeStorage
     expect(yield* storage.commit(address(), checkpoint())).toStrictEqual(ClusterMachine.CommitResult.Committed())
-    expect(trace.counts()).toStrictEqual({ batches: [2], prepares: 2, reads: 0 })
+    expect(trace.counts()).toStrictEqual({ batches: [3], prepares: 3, reads: 0 })
     trace.resetPrepareAndBatch()
-    expect(yield* storage.load(address(), request)).toStrictEqual({
+    expect(yield* storage.loadForRequest(address(), request)).toStrictEqual({
       checkpoint: Option.some(checkpoint()),
       processed: true,
     })
