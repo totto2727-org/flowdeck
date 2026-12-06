@@ -1,0 +1,86 @@
+fsl 5
+
+// Static Worker topology, binding isolation, and CI-gated production deployment policy (C16).
+// Models offline composition and workflow gate conditions without deploying or contacting Cloudflare.
+spec DeploymentTopology {
+  enum Mode {
+    ModeNone, ModeDev, ModeProd
+  }
+
+  enum GateDecision {
+    GateIdle, GateAllow, GateDeny
+  }
+
+  state {
+    mode: Mode,
+    frontendPublic: Bool, controlPrivate: Bool, workflowPrivate: Bool,
+    frontendHasD1: Bool, controlHasD1: Bool, workersHaveD1: Bool,
+    accessEnforced: Bool, contactedCloudflare: Bool,
+    ciSuccess: Bool, eventIsPush: Bool, branchIsMain: Bool, sameRepo: Bool,
+    gateDecision: GateDecision
+  }
+
+  init {
+    mode = ModeNone
+    frontendPublic = false controlPrivate = true workflowPrivate = true
+    frontendHasD1 = false controlHasD1 = false workersHaveD1 = false
+    accessEnforced = true contactedCloudflare = false
+    ciSuccess = false eventIsPush = false branchIsMain = false sameRepo = false
+    gateDecision = GateIdle
+  }
+
+  @requirement("REQ-DEPLOY-001", "Inspect static Alchemy topology offline without contacting Cloudflare; keep Control and Workflow private and D1 off Frontend/Control")
+  action inspectTopology(m: Mode) {
+    requires m != ModeNone
+    mode = m
+    frontendPublic = m == ModeProd
+    controlPrivate = true
+    workflowPrivate = true
+    frontendHasD1 = false
+    controlHasD1 = false
+    workersHaveD1 = m == ModeProd
+    accessEnforced = true
+    contactedCloudflare = false
+  }
+
+  @requirement("REQ-DEPLOY-002", "Production deploy gate admits only successful same-repository main push CI runs")
+  action evaluateDeployGate(ok: Bool, push: Bool, mainBranch: Bool, same: Bool) {
+    ciSuccess = ok eventIsPush = push branchIsMain = mainBranch sameRepo = same
+    gateDecision = if ok and push and mainBranch and same then GateAllow else GateDeny
+  }
+
+  @requirement("INV-DEPLOY-003", "Control and Workflow remain private, Frontend and Control never bind D1, Access is always enforced, and offline inspection never contacts Cloudflare")
+  invariant TopologyIsolation {
+    controlPrivate and workflowPrivate and not frontendHasD1 and not controlHasD1 and accessEnforced and not contactedCloudflare
+  }
+
+  @requirement("INV-DEPLOY-004", "Deploy gate allows production deployment if and only if CI succeeded on a same-repository main push")
+  invariant StrictDeployGate {
+    gateDecision != GateIdle =>(gateDecision == GateAllow ==(ciSuccess and eventIsPush and branchIsMain and sameRepo))
+  }
+
+  @requirement("REQ-DEPLOY-005", "Production topology exposes only Frontend behind Access and keeps D1 on workflow Workers")
+  reachable ProdTopologyVerified {
+    mode == ModeProd and frontendPublic and workersHaveD1 and not frontendHasD1 and not controlHasD1
+  }
+
+  @requirement("REQ-DEPLOY-006", "Development composition keeps loopback mode with Access enforcement")
+  reachable DevTopologyVerified {
+    mode == ModeDev and not frontendPublic and accessEnforced
+  }
+
+  @requirement("REQ-DEPLOY-007", "Successful same-repo main push CI satisfies the deploy gate")
+  reachable DeployGateAllowsMainPush {
+    gateDecision == GateAllow
+  }
+
+  @requirement("REQ-DEPLOY-008", "Fork repository CI run is denied even if CI succeeded on main push")
+  reachable DeployGateDeniesFork {
+    ciSuccess and eventIsPush and branchIsMain and not sameRepo and gateDecision == GateDeny
+  }
+
+  @requirement("REQ-DEPLOY-009", "Failed CI on same-repo main push is denied")
+  reachable DeployGateDeniesFailedCi {
+    not ciSuccess and eventIsPush and branchIsMain and sameRepo and gateDecision == GateDeny
+  }
+}
