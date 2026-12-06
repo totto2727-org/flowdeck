@@ -1,0 +1,164 @@
+fsl 5
+// Two calls through the same resource store and graph context. IDs name sessions in creation order.
+spec LocalJcodeSdk {
+  enum Request {
+    Named, Padded, NewSession, NoDirectory, OtherDirectory, BlankKey, BeforeReject, AfterReject, FactoryRefuses, ClientRefuses, Unscoped
+  }
+
+  enum Cut {
+    Idle, Outside, FactoryError, ClientError, KeyError, DirectoryError, BeforeError, AfterError, Completed
+  }
+
+  enum Process {
+    Absent, Deferred, Connected
+  }
+
+  enum Directory {
+    Unspecified, A, B
+  }
+
+  type Count = 0..2
+  type Messages = 0..4
+  state {
+    calls: Count, first: Request, last: Request, process: Process, named: Count, padded: Count, directory: Directory, created: Count, selected: Count, outputSession: Count, outputCall: Count, messages: Messages, result: Cut
+  }
+
+  init {
+    calls = 0 first = Named last = Named process = Absent named = 0 padded = 0 directory = Unspecified created = 0 selected = 0 outputSession = 0 outputCall = 0 messages = 0 result = Idle
+  }
+
+  def requested(r: Request) = if r == OtherDirectory then B else if r == NoDirectory then Unspecified else A
+  def mainKey(r: Request) = r != NewSession and r != Padded
+  def acquired(c: Cut) = c == BeforeError or c == AfterError or c == Completed
+  def outcome(r: Request) = if r == Unscoped then Outside else if r == FactoryRefuses and process == Absent then FactoryError else if r == ClientRefuses and process != Connected then ClientError else if r == BlankKey then KeyError else if mainKey(r) and named != 0 and requested(r) != Unspecified and requested(r) != directory then DirectoryError else if r == BeforeReject then BeforeError else if r == AfterReject then AfterError else Completed
+  @requirement("MODEL-JSDK-001", "Attempt a turn, retaining only state reached before its first error")
+  action invoke(r: Request) {
+    requires calls < 2
+    let c = outcome(r)
+    let prior = if r == NewSession then 0 else if r == Padded then padded else named
+    let fresh = acquired(c) and prior == 0
+    let id = if not acquired(c) then 0 else if fresh then created + 1 else prior
+    first = if calls == 0 then r else first last = r calls = calls + 1 result = c
+    process = if c == Outside or c == FactoryError then process else if c == ClientError then Deferred else Connected
+    created = if fresh then created + 1 else created selected = id
+    named = if fresh and mainKey(r) then id else named padded = if fresh and r == Padded then id else padded
+    directory = if fresh and mainKey(r) then requested(r) else directory
+    outputSession = if c == Completed then id else outputSession outputCall = if c == Completed then calls + 1 else outputCall
+    messages = if c == Completed then messages + 2 else if c == AfterError then messages + 1 else messages
+  }
+
+  @requirement("MODEL-JSDK-002", "Observe without another SDK request after the bounded pair of calls")
+  action stop() {
+    requires calls == 2
+  }
+
+  @requirement("MODEL-JSDK-003", "A named session is owned by a ready client and distinct literal keys cannot share one session")
+  invariant Registry {
+    (named != 0 or padded != 0) => process == Connected and(named == 0 or padded == 0 or named != padded)
+  }
+
+  @requirement("MODEL-JSDK-004", "A configured turn has one selected registered or fresh session and a completed turn publishes that session")
+  invariant Selection {
+    (acquired(result) => selected > 0 and selected <= created) and(result == Completed => outputSession == selected and outputCall == calls)
+  }
+
+  @requirement("MODEL-JSDK-005", "Failures leave the last projected output intact and only a post-turn rejection retains a new user message")
+  trans FailureProjection {
+    (calls > old(calls) and result != Completed) => outputSession == old(outputSession) and outputCall == old(outputCall) and messages ==(if result == AfterError then old(messages) + 1 else old(messages))
+  }
+
+  @requirement("MODEL-JSDK-006", "A matching named key never creates another session on a compatible second turn")
+  trans CachedNamed {
+    calls > old(calls) and acquired(result) and mainKey(last) and old(named) > 0 => created == old(created) and selected == old(named)
+  }
+
+  @requirement("MODEL-JSDK-007", "Witness Named followed by Named in one store and context")
+  reachable NamedTwice {
+    calls == 2 and first == Named and last == Named
+  }
+
+  @requirement("MODEL-JSDK-008", "Witness NewSession followed by NewSession in one store and context")
+  reachable IndependentNew {
+    calls == 2 and first == NewSession and last == NewSession
+  }
+
+  @requirement("MODEL-JSDK-009", "Witness NewSession followed by Named in one store and context")
+  reachable NewThenNamed {
+    calls == 2 and first == NewSession and last == Named
+  }
+
+  @requirement("MODEL-JSDK-010", "Witness Named followed by Padded in one store and context")
+  reachable DifferentLiteral {
+    calls == 2 and first == Named and last == Padded
+  }
+
+  @requirement("MODEL-JSDK-011", "Witness Padded followed by Padded in one store and context")
+  reachable PaddedTwice {
+    calls == 2 and first == Padded and last == Padded
+  }
+
+  @requirement("MODEL-JSDK-012", "Witness Named followed by NoDirectory in one store and context")
+  reachable UnspecifiedReuses {
+    calls == 2 and first == Named and last == NoDirectory
+  }
+
+  @requirement("MODEL-JSDK-013", "Witness NoDirectory followed by Named in one store and context")
+  reachable UnspecifiedThenSpecified {
+    calls == 2 and first == NoDirectory and last == Named
+  }
+
+  @requirement("MODEL-JSDK-014", "Witness Named followed by OtherDirectory in one store and context")
+  reachable DifferentDirectoryRejected {
+    calls == 2 and first == Named and last == OtherDirectory
+  }
+
+  @requirement("MODEL-JSDK-015", "Witness BlankKey followed by Named in one store and context")
+  reachable RejectedKeyThenValid {
+    calls == 2 and first == BlankKey and last == Named
+  }
+
+  @requirement("MODEL-JSDK-016", "Witness FactoryRefuses followed by Named in one store and context")
+  reachable FailedScopeRetry {
+    calls == 2 and first == FactoryRefuses and last == Named
+  }
+
+  @requirement("MODEL-JSDK-017", "Witness ClientRefuses followed by Named in one store and context")
+  reachable FailedClientRetry {
+    calls == 2 and first == ClientRefuses and last == Named
+  }
+
+  @requirement("MODEL-JSDK-018", "Witness Named followed by ClientRefuses in one store and context")
+  reachable WarmFactoriesBypassed {
+    calls == 2 and first == Named and last == ClientRefuses
+  }
+
+  @requirement("MODEL-JSDK-019", "Witness Named followed by FactoryRefuses in one store and context")
+  reachable CachedScopeBypassed {
+    calls == 2 and first == Named and last == FactoryRefuses
+  }
+
+  @requirement("MODEL-JSDK-020", "Witness Unscoped followed by Named in one store and context")
+  reachable OutsideThenInside {
+    calls == 2 and first == Unscoped and last == Named
+  }
+
+  @requirement("MODEL-JSDK-021", "Witness BeforeReject followed by Named in one store and context")
+  reachable BeforeThenRetry {
+    calls == 2 and first == BeforeReject and last == Named
+  }
+
+  @requirement("MODEL-JSDK-022", "Witness AfterReject followed by Named in one store and context")
+  reachable AfterThenRetry {
+    calls == 2 and first == AfterReject and last == Named
+  }
+
+  @requirement("MODEL-JSDK-023", "Witness Named followed by AfterReject in one store and context")
+  reachable KeepOutputAfterFailure {
+    calls == 2 and first == Named and last == AfterReject
+  }
+
+  @requirement("MODEL-JSDK-024", "Witness Named followed by BeforeReject in one store and context")
+  reachable KeepOutputBeforeFailure {
+    calls == 2 and first == Named and last == BeforeReject
+  }
+}
