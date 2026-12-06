@@ -19,7 +19,6 @@ export const ThemeToggle = ({ disabled }: Readonly<{ disabled: boolean }>): Reac
     <Button
       type='button'
       variant='outline'
-      // oxlint-disable-next-line react/forbid-component-props -- The shared Button slot supports consumer sizing, including this control's minimum touch target.
       className='min-h-[36px] min-w-[44px] text-[11px]'
       data-testid='theme-toggle'
       aria-label='Dark mode'

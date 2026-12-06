@@ -10,7 +10,6 @@ type RefreshProps = Readonly<{ onRefresh: () => void; pending: boolean }>
 
 const overviewHeading = ({ onRefresh, pending }: RefreshProps): ReactElement => {
   const spinClass = pending ? 'animate-spin [animation-duration:1.5s] motion-reduce:animate-none' : ''
-  // oxlint-disable-next-line react/forbid-component-props -- Lucide applies the animation class directly to its native SVG.
   const spinner = <RefreshCw className={spinClass} />
   return (
     <div className='mb-[27px] flex items-center justify-between gap-3.5 [&_h1]:mb-1.25 [&_h1]:text-[30px] [&_h1]:leading-[1.35] [&_h1]:font-[650] [&_h1]:tracking-[-1px] max-[620px]:[&_h1]:text-[27px] max-[620px]:[&_p]:text-[11px] max-[620px]:[&>button]:text-[10px]'>

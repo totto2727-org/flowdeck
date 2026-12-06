@@ -6,7 +6,6 @@ export const CardAction = ({ className, ...props }: ComponentProps<'div'>): JSX.
   <div
     data-slot='card-action'
     className={cn('col-start-2 row-span-2 row-start-1 self-start justify-self-end', className)}
-    // oxlint-disable-next-line react/jsx-props-no-spreading -- Forward native div attributes and React refs through the shadcn card slot.
     {...props}
   />
 )

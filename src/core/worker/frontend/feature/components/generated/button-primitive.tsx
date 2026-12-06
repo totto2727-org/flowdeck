@@ -17,6 +17,5 @@ export const Button = ({
     'data-slot': 'button',
     ...props,
   }
-  // oxlint-disable-next-line react/jsx-props-no-spreading -- Base UI receives the supported component, DOM and accessibility props intact.
   return <ButtonPrimitive {...attributes} />
 }

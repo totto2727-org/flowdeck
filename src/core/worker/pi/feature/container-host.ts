@@ -1,4 +1,4 @@
-/* oxlint-disable eslint/max-classes-per-file -- The Workspace mixin needs a concrete typed native Durable Object subclass to preserve its protected ctx. */
+// oxlint-disable-next-line eslint/max-classes-per-file -- The Workspace mixin needs a concrete typed native Durable Object subclass to preserve its protected ctx.
 import type { WorkspaceOptions } from '@cloudflare/computer'
 import { ContainerBackend, withWorkspaceContainer } from '@cloudflare/computer/backends/container'
 import { DurableObject } from 'cloudflare:workers'

@@ -6,7 +6,6 @@ export const CardFooter = ({ className, ...props }: ComponentProps<'div'>): JSX.
   <div
     data-slot='card-footer'
     className={cn('flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)', className)}
-    // oxlint-disable-next-line react/jsx-props-no-spreading -- Forward native div attributes and React refs through the shadcn card slot.
     {...props}
   />
 )
