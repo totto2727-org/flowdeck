@@ -24,10 +24,9 @@ export const disconnectedRegistry = Effect.fn('flowdeck.test.disconnectWorkflow'
       throw new DisconnectedWorkflow({ message: 'Individual worker disconnected' })
     },
   })
-  return yield* makeWorkflowRegistry.pipe(
-    Effect.provideService(WorkflowBinding, binding),
-    Effect.provide(unavailableDevelopmentBinding),
-  )
+  const bindings = Layer.merge(Layer.succeed(WorkflowBinding, binding), unavailableDevelopmentBinding)
+  // oxlint-disable-next-line rules/no-effect-provide -- Build the workflow registry with a native RPC stub rejecting only the selected method.
+  return yield* Effect.provide(makeWorkflowRegistry, bindings)
 })
 
 export const withRegistry = <A, E, R>(
@@ -40,7 +39,8 @@ export const withRegistry = <A, E, R>(
     Layer.succeed(WorkflowRegistry, registry),
     SecureRandom.layerWebCrypto,
   )
-  return operation.pipe(Effect.provide(services))
+  // oxlint-disable-next-line rules/no-effect-provide -- Each recovery scenario drives a different disconnected or unregistered workflow registry with its persisted Store.
+  return Effect.provide(operation, services)
 }
 
 export const registryWithoutStoredWorkflow = Effect.sync(() => {

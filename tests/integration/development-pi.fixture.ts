@@ -1,4 +1,4 @@
-import { Array, Effect, MutableRef, Record, Schema } from 'effect'
+import { Array, Effect, MutableRef, MutableHashMap, Schema } from 'effect'
 
 import type { Session, TurnReceipt, TurnRequest } from '@/core/feature/pi/model'
 import type { PiSandbox } from '@/core/feature/pi/sandbox'
@@ -14,10 +14,10 @@ type Submission = Readonly<{ input: TurnRequest; runId: Run['runId'] }>
 type HarnessState = Readonly<{
   completeCalls: Readonly<Run['runId'][]>
   ensureCalls: number
-  receipts: Record<string, TurnReceipt>
   session: Session
   submissions: Readonly<Submission[]>
 }>
+type ReceiptStore = MutableHashMap.MutableHashMap<string, TurnReceipt>
 type StateRef = MutableRef.MutableRef<HarnessState>
 type Sandbox = typeof PiSandbox.Service
 
@@ -44,14 +44,14 @@ const checkSubmission = Effect.fn('flowdeck.test.checkPersistedTurn')(function* 
   }
 })
 
-const submit = (state: StateRef, store: StoreService): Sandbox['submitTurn'] =>
+const submit = (state: StateRef, store: StoreService, receipts: ReceiptStore): Sandbox['submitTurn'] =>
   Effect.fn('flowdeck.test.submitPiTurn')(
     function* (runId, input) {
       yield* checkSubmission(store, runId, input)
       const receipt = { commandId: input.commandId, status: 'running' } satisfies TurnReceipt
+      MutableHashMap.set(receipts, input.commandId, receipt)
       MutableRef.update(state, (current) => ({
         ...current,
-        receipts: Record.set(current.receipts, input.commandId, receipt),
         submissions: Array.append(current.submissions, { input, runId }),
       }))
       return receipt
@@ -63,7 +63,7 @@ const currentSession = (state: StateRef): Session => MutableRef.get(state).sessi
 
 const oneEnsureCall = 1
 
-const makeSandbox = (state: StateRef, store: StoreService): Sandbox => ({
+const makeSandbox = (state: StateRef, store: StoreService, receipts: ReceiptStore): Sandbox => ({
   complete: (runId) =>
     Effect.sync(() => {
       const next = MutableRef.updateAndGet(state, (current) => ({
@@ -78,8 +78,8 @@ const makeSandbox = (state: StateRef, store: StoreService): Sandbox => ({
       MutableRef.update(state, (current) => ({ ...current, ensureCalls: current.ensureCalls + oneEnsureCall }))
       return currentSession(state)
     }),
-  getTurn: (_runId, commandId) => Effect.sync(() => Record.get(MutableRef.get(state).receipts, commandId)),
-  submitTurn: submit(state, store),
+  getTurn: (_runId, commandId) => Effect.sync(() => MutableHashMap.get(receipts, commandId)),
+  submitTurn: submit(state, store, receipts),
 })
 
 type PiHarness = Readonly<{
@@ -99,17 +99,17 @@ export const makePiHarness = (store: StoreService): PiHarness => {
   const state = MutableRef.make<HarnessState>({
     completeCalls: [],
     ensureCalls: 0,
-    receipts: {},
     session: { model: 'test-model', sessionId: '1', status: 'active' },
     submissions: [],
   })
-  const sandbox = MutableRef.make(makeSandbox(state, store))
+  const receipts = MutableHashMap.empty<string, TurnReceipt>()
+  const sandbox = MutableRef.make(makeSandbox(state, store, receipts))
   const setReceipt = (key: string, receipt: TurnReceipt): void => {
-    MutableRef.update(state, (current) => ({ ...current, receipts: Record.set(current.receipts, key, receipt) }))
+    MutableHashMap.set(receipts, key, receipt)
   }
   return {
     clearReceipts: (): void => {
-      MutableRef.update(state, (current) => ({ ...current, receipts: {} }))
+      MutableHashMap.clear(receipts)
     },
     finishTurn: (node): void => {
       const position = node === 'implement' ? firstTurnIndex : secondTurnIndex

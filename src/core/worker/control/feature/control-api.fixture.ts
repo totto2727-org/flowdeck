@@ -38,6 +38,7 @@ export const unavailableWorkflows: Workflows['Service'] = {
 export const openApi = (workflows: Workflows['Service']): Effect.Effect<MakeRequest, never, Scope.Scope> =>
   Effect.gen(function* () {
     const services = Layer.succeed(Workflows, workflows)
+    // oxlint-disable-next-line rules/no-effect-provide -- The HTTP handler exercises registered routes with this scenario’s synthetic Workflows binding.
     const routes = ApiRoutes.pipe(HttpRouter.provideRequest(services))
     const handler = yield* Effect.acquireRelease(
       Effect.sync(() => HttpRouter.toWebHandler(routes)),

@@ -6,7 +6,11 @@ const implementation = Machine.state({
     completed: { type: 'final' },
     implement: {
       annotations: { description: 'task', title: 'Implement task' },
-      states: { accepted: { type: 'final' }, submit: {} },
+      states: {
+        accepted: { type: 'final' },
+        // oxlint-disable-next-line rules/no-empty-object -- This nested invoke leaf has no state data; the graph derives its label from the native path.
+        submit: {},
+      },
     },
     verify: { annotations: { description: 'task', title: 'Verify task' } },
   },
@@ -25,18 +29,16 @@ export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')
           execute('verify')
         }),
       },
-      events: Machine.events({}),
+      events: Machine.eventsFromSchemas(),
       id: 'executable-graph',
       root: implementation,
     }).handle({
       initial: { target: 'implement' },
       states: {
-        completed: {},
         implement: {
           initial: { target: 'implement.submit' },
           onDone: { target: 'verify' },
           states: {
-            accepted: {},
             submit: { invoke: { onDone: { target: 'implement.accepted' }, src: 'implement' } },
           },
         },
@@ -48,6 +50,7 @@ export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')
 
 const allocation = Machine.state({
   states: {
+    // oxlint-disable-next-line rules/no-empty-object -- The allocation invoke has no state-local data or graph annotations.
     allocate: {},
     approval: { annotations: { description: 'checkpoint', title: 'Approval' } },
     completed: { type: 'final' },
@@ -55,25 +58,29 @@ const allocation = Machine.state({
   },
 })
 
+// oxlint-disable-next-line rules/no-empty-object -- This graph fixture models a public Resume event with no payload schema.
+const Resume = Schema.TaggedStruct('Resume', {})
+// oxlint-disable-next-line rules/no-empty-object -- The tag-only Resume event has no input fields but its Schema constructor requires an argument.
+export const resume = Resume.make({})
+// oxlint-disable-next-line rules/no-empty-object -- This second graph edge is triggered by a tag-only approval event.
+const Approve = Schema.TaggedStruct('Approve', {})
+
 export const allocationGraph = Effect.fn('flowdeck.test.prepareAllocationGraph')((allocate: () => void) =>
   Effect.sync(() =>
     Machine.make({
       effects: { allocate: Effect.sync(allocate), publish: Effect.void },
-      events: Machine.events({ Resume: {} }),
+      events: Machine.eventsFromSchemas(Resume),
       root: allocation,
     }).handle({
       initial: { target: 'approval' },
       states: {
         allocate: { invoke: { onDone: { target: 'publish' }, src: 'allocate' } },
         approval: { on: { Resume: { target: 'allocate' } } },
-        completed: {},
         publish: { invoke: { onDone: { target: 'completed' }, src: 'publish' } },
       },
     }),
   ),
 )
-
-export const resume = Schema.TaggedStruct('Resume', {}).make({})
 
 const alternatives = Machine.state({
   states: {
@@ -84,7 +91,7 @@ const alternatives = Machine.state({
 })
 
 export const alternativeGraph = Machine.make({
-  events: Machine.events({ Approve: {}, Resume: {} }),
+  events: Machine.eventsFromSchemas(Approve, Resume),
   root: alternatives,
 }).handle({
   initial: { target: 'approval' },
@@ -93,7 +100,5 @@ export const alternativeGraph = Machine.make({
       // oxlint-disable-next-line eslint/sort-keys -- The native on map orders the combined edge label and needs literal event keys for type checking.
       on: { Resume: { target: 'publish' }, Approve: { target: 'publish' } },
     },
-    completed: {},
-    publish: {},
   },
 })

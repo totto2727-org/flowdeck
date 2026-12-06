@@ -67,6 +67,7 @@ const handle = Effect.fn('flowdeck.test.dispatchWorkerShellProbe')((request: glo
 const fetch = Request.pipe(
   Effect.flatMap(handle),
   Effect.map(HttpServerResponse.fromWeb),
+  // oxlint-disable-next-line rules/no-effect-provide -- The Worker shell test supplies an isolated Store whose writes are observable by the scenario.
   Effect.provideService(Store, store),
   Effect.scoped,
 )

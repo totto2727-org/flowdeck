@@ -11,6 +11,7 @@ const services = Layer.mergeAll(SecureRandom.layerWebCrypto, Logger.layer([Logge
 
 export const wireReply = <E>(operation: string, effect: Effect.Effect<Schema.Json, E>): Effect.Effect<string> => {
   const encoded = rpcResponse(operation)(effect)
+  // oxlint-disable-next-line rules/no-effect-provide -- The fake RPC peer encodes a real response with its own random identity and quiet logger.
   return Effect.provide(encoded, services)
 }
 

@@ -15,7 +15,7 @@ const outDir = `${import.meta.dirname}/../../tmp/development-sdk-build`
 const virtual = makeEffectVirtualEntry(
   {
     SdkBoundary: {
-      constructor: Effect.succeed(Effect.succeed({})),
+      constructor: Effect.succeed(Effect.die('Build metadata must not construct a Durable Object')),
       kind: 'durableObject',
       services: Context.empty(),
     },
@@ -60,9 +60,12 @@ const modulesFrom = Effect.fn('flowdeck.test.readSdkBundle')(function* (result: 
   }
 })
 
-export const bundleDevelopmentSdk = Effect.gen(function* () {
+const bundle = Effect.gen(function* () {
   const virtualEntry = yield* virtualEntryPlugin
   const plugins = [workspaceProxyBuild(), workspaceProxyBuild(), virtualEntry(virtual)]
   const result = yield* Effect.promise(async () => compile(plugins))
   return yield* modulesFrom(result)
-}).pipe(Effect.provide(NodeServices.layer))
+})
+
+// oxlint-disable-next-line rules/no-effect-provide -- The fixture’s real Vite bundler and file cleanup require Node services at this test boundary.
+export const bundleDevelopmentSdk = Effect.provide(bundle, NodeServices.layer)

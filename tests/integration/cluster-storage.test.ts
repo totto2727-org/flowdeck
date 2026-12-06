@@ -82,6 +82,7 @@ live('roundtrips every optional public snapshot field through a newly constructe
     const value: ClusterMachine.Checkpoint = {
       ...checkpoint(),
       snapshot: makeMachineSnapshot({
+        // oxlint-disable-next-line rules/no-empty-object -- The D1 snapshot round trip covers a genuinely empty object nested inside a populated active value.
         active: [{ path: '' }, { path: 'ready', value: { empty: {}, nested: [emptyJsonValue, true, 3, '日本語'] } }],
         completed: [
           { path: 'first' },

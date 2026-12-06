@@ -101,7 +101,7 @@ describe('demo persisted snapshot validation', () => {
     { graphId: 'other-graph' },
     { workflowVersion: demoVersion2 },
     { status: 'running' },
-    { snapshot: { machine: {}, schemaVersion: 1, version: '1.0.0' } },
+    { snapshot: { machine: { active: ['prepare'] }, schemaVersion: 1, version: '1.0.0' } },
   ] as const)('rejects inconsistent persisted identity or native state %j', (change) =>
     Effect.gen(function* () {
       const run = yield* fixture(demoVersion1)

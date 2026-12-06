@@ -29,14 +29,17 @@ describe('captured native D1 query requirements', () => {
       const { batch, batchContext, otherDatabase, read, readContext } = yield* makeQueriesWithAlternate
       expectTypeOf<Effect.Services<typeof batch>>().toEqualTypeOf<never>()
       expectTypeOf<Effect.Services<typeof read>>().toEqualTypeOf<never>()
-      yield* batch.pipe(Effect.provideContext(batchContext))
+      // oxlint-disable-next-line rules/no-effect-provide -- The adapter must not switch the batch to a different caller runtime or database.
+      yield* Effect.provideContext(batch, batchContext)
       const unexpected = vi.fn<QueryExecutor['Service']['execute']>(() =>
         Effect.die('Caller QueryExecutor must not run'),
       )
       const observed = [
         yield* read,
-        yield* read.pipe(
-          Effect.provideContext(Context.add(readContext, QueryExecutor, { dialect: 'sqlite', execute: unexpected })),
+        // oxlint-disable-next-line rules/no-effect-provide -- A conflicting caller executor must not supersede the query service's captured client.
+        yield* Effect.provideContext(
+          read,
+          Context.add(readContext, QueryExecutor, { dialect: 'sqlite', execute: unexpected }),
         ),
       ]
       expect(observed).toStrictEqual([{ value: 7 }, { value: 7 }])
@@ -57,7 +60,8 @@ describe('native D1 prepared batches', () => {
       const client = yield* clientFor(database)
       const statement = client.prepare('INSERT INTO entries (value) VALUES (?)').bind(11)
       const prepare = vi.fn<D1Client['Service']['prepare']>()
-      const batch = yield* makeD1Batch.pipe(Effect.provideService(D1Client, { ...client, prepare }))
+      // oxlint-disable-next-line rules/no-effect-provide -- A native test client records prepare calls so an already prepared batch cannot silently prepare again.
+      const batch = yield* Effect.provideService(makeD1Batch, D1Client, { ...client, prepare })
       yield* batch([statement])
       expect(prepare).not.toHaveBeenCalled()
       const row = yield* Effect.promise(async () => database.prepare('SELECT value FROM entries').first())

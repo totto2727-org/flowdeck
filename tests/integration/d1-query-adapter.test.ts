@@ -58,9 +58,11 @@ live('uses the published Reylo decoder and captured Alchemy executor despite a c
     )
     const expected = { active: true, document: { name: 'Flowdeck' } }
     const observed = yield* result
-    const underConflictingContext = yield* result.pipe(
-      Effect.provideService(QueryExecutor, { dialect: 'sqlite', execute: unexpected }),
-    )
+    // oxlint-disable-next-line rules/no-effect-provide -- Deliberate caller executor substitution must not change the captured D1 query service.
+    const underConflictingContext = yield* Effect.provideService(result, QueryExecutor, {
+      dialect: 'sqlite',
+      execute: unexpected,
+    })
     expect([observed, underConflictingContext]).toStrictEqual([expected, expected])
     expect(unexpected).not.toHaveBeenCalled()
   }),

@@ -1,8 +1,9 @@
 import { CloudflareEnvironment, Providers } from '@alchemy.run/cloudflare'
 import { expect, live } from '@effect/vitest'
 import { Stack } from 'alchemy'
+import { collection } from 'alchemy/Provider'
 import type { ResourceBinding } from 'alchemy/Resource'
-import { Array, ConfigProvider, Effect, Function, Iterable, Option } from 'effect'
+import { Array, ConfigProvider, Effect, Iterable, Layer, Option } from 'effect'
 
 import { WorkerResources } from '@/user-land/resources'
 
@@ -15,20 +16,33 @@ const fixtureConfig = ConfigProvider.fromUnknown({
   FLOWDECK_ACCESS_POLICY_ID: accessPolicyId,
 })
 
+const registerWorkers = Effect.gen(function* () {
+  const stack: Stack['Service'] = {
+    // oxlint-disable-next-line rules/no-empty-object -- Alchemy registers actions into this initially empty stack registry.
+    actions: {},
+    // oxlint-disable-next-line rules/no-empty-object -- Stack mutably records newly installed binding declarations here.
+    bindings: {},
+    name: 'flowdeck',
+    // oxlint-disable-next-line rules/no-empty-object -- Stack must start with no resources to verify their actual registration.
+    resources: {},
+    stage: 'test',
+  }
+  const registration = Layer.mergeAll(
+    Layer.succeed(Stack, stack),
+    Layer.effect(Providers, collection([])),
+    Layer.succeed(CloudflareEnvironment, Effect.die('Registration must not resolve Cloudflare credentials')),
+    Layer.succeed(ConfigProvider.ConfigProvider, fixtureConfig),
+  )
+  // oxlint-disable-next-line rules/no-effect-provide -- The test deploys nothing; only this isolated registry and trap can be reached during graph definition.
+  const graph = yield* Effect.provide(WorkerResources, registration)
+  return { graph, stack }
+})
+
 live(
   'registers the production D1, private workflow Workers and Control service binding without contacting Cloudflare',
   () =>
     Effect.gen(function* () {
-      const stack: Stack['Service'] = { actions: {}, bindings: {}, name: 'flowdeck', resources: {}, stage: 'test' }
-      const graph = yield* WorkerResources.pipe(
-        Effect.provideService(Stack, stack),
-        Effect.provideService(Providers, { get: Function.constUndefined, kind: 'ProviderCollection', providers: {} }),
-        Effect.provideService(
-          CloudflareEnvironment,
-          Effect.die('Registration must not resolve Cloudflare credentials'),
-        ),
-        Effect.provideService(ConfigProvider.ConfigProvider, fixtureConfig),
-      )
+      const { graph, stack } = yield* registerWorkers
       const databaseBinding = (id: string): Option.Option<ResourceBinding<unknown>> =>
         Array.findFirst(stack.bindings[id] ?? [], (binding) => binding.sid === 'Database')
       Iterable.forEach(['DemoWorkflow', 'DevelopmentWorkflow', 'Workflow'], (id) => {

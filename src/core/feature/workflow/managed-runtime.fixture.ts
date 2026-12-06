@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import { LifecycleHook } from './lifecycle.ts'
@@ -18,11 +18,13 @@ export const makeHarness = Effect.fn('flowdeck.test.openManagedRuntime')(functio
   const executor = Effect.fn('flowdeck.test.openManagedExecutor')(function* (
     afterCommit: typeof LifecycleHook.Service = noObserver,
   ) {
-    return yield* makeManagedExecutor(definition).pipe(
-      Effect.provideService(Store, persistence.store),
-      Effect.provideService(LifecycleHook, afterCommit),
-      Effect.provide(SecureRandom.layerWebCrypto),
+    const runtime = Layer.mergeAll(
+      Layer.succeed(Store, persistence.store),
+      Layer.succeed(LifecycleHook, afterCommit),
+      SecureRandom.layerWebCrypto,
     )
+    // oxlint-disable-next-line rules/no-effect-provide -- Build an independently scoped executor with the scenario's Store and lifecycle observer.
+    return yield* Effect.provide(makeManagedExecutor(definition), runtime)
   })
 
   return {

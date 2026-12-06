@@ -43,7 +43,8 @@ const executorWithHooks = (
     SecureRandom.layerWebCrypto,
     Layer.succeed(LifecycleHook, hook),
   )
-  return makeDemoExecutor.pipe(Effect.provide(services))
+  // oxlint-disable-next-line rules/no-effect-provide -- Install the scenario’s lifecycle observer and real D1 persistence at the executor boundary.
+  return Effect.provide(makeDemoExecutor, services)
 }
 
 live('observes lifecycle hooks only after the matching snapshot and complete event batch are readable in D1', () =>

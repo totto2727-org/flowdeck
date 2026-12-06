@@ -21,10 +21,12 @@ const workerContext = (admission?: WorkerExecutionContextAccess): WorkerExecutio
   get cache(): WorkerExecutionContext['Service']['cache'] {
     throw new UnexpectedPlatformRead({ capability: 'native cache' })
   },
-  env: Effect.succeed({}),
-  exports: {},
+  env: Effect.die(new UnexpectedPlatformRead({ capability: 'native environment' })),
+  get exports(): WorkerExecutionContext['Service']['exports'] {
+    throw new UnexpectedPlatformRead({ capability: 'native module exports' })
+  },
   passThroughOnException: () => Effect.void,
-  props: Effect.succeed({}),
+  props: Effect.die(new UnexpectedPlatformRead({ capability: 'native request props' })),
   get raw(): WorkerExecutionContext['Service']['raw'] {
     throw new UnexpectedPlatformRead({ capability: 'native execution context' })
   },
@@ -47,19 +49,19 @@ const host = (
   Layer.mergeAll(
     Layer.succeed(WorkerEnvironment, environment),
     Layer.succeed(WorkerExecutionContext, workerContext(admission)),
-    Layer.mock(RuntimeContext, { Type: 'test', env: {}, id: 'frontend-request' }),
+    Layer.mock(RuntimeContext, { Type: 'test', env: environment, id: 'frontend-request' }),
   )
 
 const completeLayer = (
   environment: Record<string, unknown>,
   admission?: WorkerExecutionContextAccess,
 ): Layer.Layer<Layer.Success<typeof FrontendRequestLayer> | RuntimeContext | WorkerEnvironment> =>
+  // oxlint-disable-next-line rules/no-effect-provide -- Each request constructs a client from a different synthetic native environment and trusted admission.
   FrontendRequestLayer.pipe(Layer.provideMerge(host(environment, admission)))
 
 const deniedCases = [
   {
     admission: admitted(),
-    environment: {},
     message: 'Access is not configured.',
     status: HttpStatus.serviceUnavailable,
   },
@@ -83,6 +85,16 @@ const deniedCases = [
   },
 ]
 
+const requestHandler = (
+  environment: Record<string, unknown>,
+  admission?: WorkerExecutionContextAccess,
+): ((request: Request) => Promise<Response>) => {
+  const layer = host(environment, admission)
+  const fetch = makeFrontend.pipe(Effect.flatMap((frontend) => frontend.fetch))
+  // oxlint-disable-next-line rules/no-effect-provide -- The native request harness injects this scenario’s Access state and bindings before handling HTTP.
+  return HttpEffect.toWebHandler(Effect.provide(fetch, layer))
+}
+
 describe('frontend access admission', () => {
   test.each(deniedCases)(
     'returns $status before resolving an invalid Control binding',
@@ -96,12 +108,7 @@ describe('frontend access admission', () => {
           return control()
         },
       }
-      const layer = host(bindings, admission)
-      const operation = makeFrontend.pipe(
-        Effect.flatMap(({ fetch }) => fetch),
-        Effect.provide(layer),
-      )
-      const handler = HttpEffect.toWebHandler(operation)
+      const handler = requestHandler(bindings, admission)
       const response = await handler(new Request('https://flowdeck.example/'))
       expect(response.status).toBe(status)
       await expect(response.text()).resolves.toBe(message)
@@ -109,18 +116,6 @@ describe('frontend access admission', () => {
     },
   )
 })
-
-const requestHandler = (
-  environment: Record<string, unknown>,
-  admission: WorkerExecutionContextAccess,
-): ((request: Request) => Promise<Response>) => {
-  const layer = host(environment, admission)
-  const operation = makeFrontend.pipe(
-    Effect.flatMap(({ fetch }) => fetch),
-    Effect.provide(layer),
-  )
-  return HttpEffect.toWebHandler(operation)
-}
 
 describe('frontend native assets', () => {
   test('enforces Access even for an unmatched POST route', async () => {
@@ -174,7 +169,8 @@ describe('frontend native assets', () => {
 
 const requestApi = Effect.fn('flowdeck.test.constructRequestControlClient')(function* (binding: NativeBinding) {
   const layer = completeLayer({ ...env, CONTROL: binding }, admitted())
-  return yield* ControlApi.pipe(Effect.provide(layer))
+  // oxlint-disable-next-line rules/no-effect-provide -- Build the Control client against a unique Fetcher to check that request bindings cannot leak.
+  return yield* Effect.provide(ControlApi, layer)
 })
 
 const workflowResponse = (name: string): Response =>

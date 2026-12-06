@@ -7,16 +7,24 @@ import { TestRunner } from 'effect/cluster'
 
 import { definitionId, openClusterStorage } from './cluster-storage.fixture.ts'
 
+// oxlint-disable-next-line rules/no-empty-object -- Cluster messaging uses a tag-only public event to advance this fixture machine.
 const Advance = Schema.TaggedStruct('Advance', {})
 const StorageTestMachine = Machine.make({
   events: Machine.eventsFromSchemas(Advance),
   id: definitionId,
-  root: Machine.state({ states: { advanced: {}, completed: { type: 'final' }, ready: {} } }),
+  root: Machine.state({
+    states: {
+      // oxlint-disable-next-line rules/no-empty-object -- Advanced is a distinct leaf checkpoint with no state-local data.
+      advanced: {},
+      completed: { type: 'final' },
+      // oxlint-disable-next-line rules/no-empty-object -- The initial ready checkpoint has no state-local data.
+      ready: {},
+    },
+  }),
 }).handle({
   initial: { target: 'ready' },
   states: {
     advanced: { on: { Advance: { target: 'completed' } } },
-    completed: {},
     ready: { on: { Advance: { target: 'advanced' } } },
   },
 })
@@ -27,12 +35,16 @@ const openHost = Effect.fn('flowdeck.test.openClusterStorageHost')(function* (
 ) {
   const machine = ClusterMachine.make('ClusterStorageTest', StorageTestMachine, { version: '1' })
   const dependencies = Layer.merge(storageLayer, TestRunner.layer)
-  const context = yield* Layer.build(machine.toLayer().pipe(Layer.provideMerge(dependencies)))
-  const send = Effect.gen(function* () {
+  // oxlint-disable-next-line rules/no-effect-provide -- Instantiate the native ClusterMachine with one isolated TestRunner and scenario-specific D1 persistence.
+  const host = machine.toLayer().pipe(Layer.provideMerge(dependencies))
+  const context = yield* Layer.build(host)
+  const request = Effect.gen(function* () {
     const client = yield* machine.entity.client
+    // oxlint-disable-next-line rules/no-empty-object -- The Schema constructor requires input for this tag-only cluster event.
     return yield* client('storage-run').send(Advance.make({}))
-  }).pipe(Effect.provideContext(context))
-  return { send }
+  })
+  // oxlint-disable-next-line rules/no-effect-provide -- The deferred send must use this exact cluster host after the test changes the D1 state.
+  return { send: Effect.provideContext(request, context) }
 })
 
 interface CheckpointRow {
@@ -99,7 +111,7 @@ describe('cluster receipt rollback and host recovery', () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const recovered = yield* openHost(storageLayer)
-          expect(yield* recovered.send).toStrictEqual(new ClusterMachine.Accepted({}))
+          expect(yield* recovered.send).toStrictEqual(new ClusterMachine.Accepted())
           const row = yield* requireCheckpoint(database)
           expect(row).toMatchObject({ definition_id: StorageTestMachine.id, revision: 1, version: '1' })
           expect(yield* decodeSnapshotPaths(row.snapshot_json)).toMatchObject({
@@ -119,7 +131,7 @@ describe('cluster checkpoint restoration', () => {
   live('resumes after host disposal and accepts final requests as no-ops', () =>
     Effect.gen(function* () {
       const { database, storageLayer } = yield* openClusterStorage
-      expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted({}))
+      expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted())
       const afterFirst = yield* requireCheckpoint(database)
       expect(afterFirst).toMatchObject({ definition_id: StorageTestMachine.id, revision: 1, version: '1' })
       expect(yield* decodeSnapshotPaths(afterFirst.snapshot_json)).toMatchObject({
@@ -128,7 +140,7 @@ describe('cluster checkpoint restoration', () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const second = yield* openHost(storageLayer)
-          expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
+          expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted())
           const completed = yield* requireCheckpoint(database)
           expect({
             ...(yield* decodeSnapshotPaths(completed.snapshot_json)),
@@ -137,7 +149,7 @@ describe('cluster checkpoint restoration', () => {
             active: [{ path: '' }, { path: 'completed' }],
             revision: 2,
           })
-          expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
+          expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted())
           const noop = yield* requireCheckpoint(database)
           expect(noop).toMatchObject({ revision: 3, snapshot_json: completed.snapshot_json })
           expect(noop.request_id).not.toBe(completed.request_id)
@@ -159,7 +171,7 @@ describe('incompatible cluster checkpoints', () => {
   ] as const)('rejects incompatible %s without changing persisted state', ([_label, reason, mutation]) =>
     Effect.gen(function* () {
       const { database, storageLayer } = yield* openClusterStorage
-      expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted({}))
+      expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted())
       yield* Effect.promise(async () => database.exec(mutation))
       const before = yield* persisted(database)
       yield* Effect.scoped(

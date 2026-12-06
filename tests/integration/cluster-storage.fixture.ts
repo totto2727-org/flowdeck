@@ -5,19 +5,15 @@ import { EntityAddress, EntityId, EntityType, ShardId, Snowflake } from 'effect/
 import { D1ClusterMachineStorage } from '@/core/feature/cluster/d1-storage'
 import { D1Client } from '@/core/feature/d1/client'
 
-import { nativeClientLayer, openD1WorkflowTestDatabase } from './d1-workflow-database.fixture.ts'
+import { clientForDatabase, nativeClientLayer, openD1WorkflowTestDatabase } from './d1-workflow-database.fixture.ts'
 
 type Address = Readonly<{ group?: string; id?: string; shard?: number; type?: string }>
-export const address = ({
-  group = 'group',
-  id = 'run',
-  shard = 1,
-  type = 'machine',
-}: Address = {}): EntityAddress.EntityAddress =>
+const defaultShard = 1
+export const address = (options?: Address): EntityAddress.EntityAddress =>
   EntityAddress.make({
-    entityId: EntityId.make(id),
-    entityType: EntityType.make(type),
-    shardId: ShardId.make(group, shard),
+    entityId: EntityId.make(options?.id ?? 'run'),
+    entityType: EntityType.make(options?.type ?? 'machine'),
+    shardId: ShardId.make(options?.group ?? 'group', options?.shard ?? defaultShard),
   })
 
 export const request = Snowflake.Snowflake('9007199254740993')
@@ -32,35 +28,37 @@ export const statuses = Data.taggedEnum<ClusterMachine.Checkpoint.Status>()
 export const progress = Data.taggedEnum<ClusterMachine.Checkpoint.Progress>()
 
 type CheckpointOptions = Readonly<{ path?: string; requestId?: Snowflake.Snowflake; revision?: number }>
-export const checkpoint = ({
-  path = 'ready',
-  requestId = request,
-  revision = 1,
-}: CheckpointOptions = {}): ClusterMachine.Checkpoint => ({
+const initialRevision = 1
+export const checkpoint = (options?: CheckpointOptions): ClusterMachine.Checkpoint => ({
   definitionId,
-  origin: origins.Request({ requestId }),
-  revision,
-  snapshot: makeMachineSnapshot({ active: [{ path }], version: 2 }),
+  origin: origins.Request({ requestId: options?.requestId ?? request }),
+  revision: options?.revision ?? initialRevision,
+  snapshot: makeMachineSnapshot({ active: [{ path: options?.path ?? 'ready' }], version: 2 }),
+  // oxlint-disable-next-line rules/no-empty-object -- A ClusterMachine Active checkpoint requires an invocation map; this test machine has no in-flight invokes.
   status: statuses.Active({ invocations: {} }),
   version: '1',
 })
 
+type ClusterStorage = Readonly<{
+  freshStorage: Effect.Effect<typeof ClusterMachine.Storage.Service>
+  storageLayer: Layer.Layer<ClusterMachine.Storage>
+}>
+
+const storageForBinding = (binding: Layer.Layer<D1Client>): ClusterStorage => {
+  // oxlint-disable-next-line rules/no-effect-provide -- A cluster storage test owns the database or substitute client used for checkpoint writes.
+  const storageLayer = D1ClusterMachineStorage.pipe(Layer.provide(binding))
+  // oxlint-disable-next-line rules/no-effect-provide -- Each probe reacquires the storage service to model replacing the ClusterMachine host.
+  const freshStorage = Effect.provide(ClusterMachine.Storage, storageLayer)
+  return { freshStorage, storageLayer }
+}
+
 export const storageWithClient = (
   client: typeof D1Client.Service,
-): Effect.Effect<typeof ClusterMachine.Storage.Service> => {
-  const layer = D1ClusterMachineStorage.pipe(Layer.provide(Layer.succeed(D1Client, client)))
-  return ClusterMachine.Storage.pipe(Effect.provide(layer))
-}
+): Effect.Effect<typeof ClusterMachine.Storage.Service> =>
+  storageForBinding(Layer.succeed(D1Client, client)).freshStorage
 
 export const openClusterStorage = Effect.gen(function* () {
   const { database } = yield* openD1WorkflowTestDatabase
-  const layer = nativeClientLayer(database)
-  const nativeClient = D1Client.pipe(Effect.provide(layer))
-  const storageLayer = D1ClusterMachineStorage.pipe(Layer.provide(layer))
-  return {
-    database,
-    freshStorage: ClusterMachine.Storage.pipe(Effect.provide(storageLayer)),
-    nativeClient,
-    storageLayer,
-  }
+  const storage = storageForBinding(nativeClientLayer(database))
+  return { ...storage, database, nativeClient: clientForDatabase(database) }
 })

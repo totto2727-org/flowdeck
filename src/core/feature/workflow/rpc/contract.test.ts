@@ -15,7 +15,7 @@ const runWireValue = {
   graphId: 'example_v1',
   revision: 0,
   runId: 'run_00000000-0000-4000-8000-000000000001',
-  snapshot: {},
+  snapshot: { active: 'approval' },
   status: 'pending',
   updatedAt: '2026-11-08T00:00:00.000Z',
   workflowId: 'example',

@@ -24,6 +24,7 @@ describe('demo native invoke restoration', () => {
         attempt: 1,
         executionId: restore.executionId,
         nodeId: restore.phase,
+        // oxlint-disable-next-line rules/no-empty-object -- The committed node-start event has no payload fields; assert the exact replay contract.
         payload: {},
         type: 'node.started',
       })
@@ -37,13 +38,14 @@ const observeNativeReplacement = Effect.fn('flowdeck.test.observeDemoRuntimeRepl
   implementation: (typeof implementations)[number],
 ) {
   const record = yield* recordedCheckpoints
-  const waiting = yield* startUntilApproval(implementation).pipe(Effect.scoped, Effect.provide(record.services))
-  const initialEvents = yield* record.events
-  const resumed = yield* restoreThroughCompletion(implementation, waiting, record).pipe(
-    Effect.scoped,
-    Effect.provide(record.services),
-  )
-  return { initialEvents, recorded: yield* record.events, resumed, waiting }
+  const replaceRuntime = Effect.gen(function* () {
+    const waiting = yield* Effect.scoped(startUntilApproval(implementation))
+    const initialEvents = yield* record.events
+    const resumed = yield* Effect.scoped(restoreThroughCompletion(implementation, waiting, record))
+    return { initialEvents, recorded: yield* record.events, resumed, waiting }
+  })
+  // oxlint-disable-next-line rules/no-effect-provide -- Native start and restore own separate execution scopes while both write to this scenario's checkpoint journal.
+  return yield* Effect.provide(replaceRuntime, record.services)
 })
 
 describe('demo approval and native runtime replacement', () => {

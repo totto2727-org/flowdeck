@@ -32,7 +32,7 @@ const details = Effect.gen(function* () {
       {
         createdAt: timestamp,
         eventId: 'event_00000000-0000-4000-8000-000000000001',
-        payload: {},
+        payload: { workflowId },
         runId,
         sequence: 1,
         type: 'run.started',
@@ -43,7 +43,7 @@ const details = Effect.gen(function* () {
         eventId: 'event_00000000-0000-4000-8000-000000000002',
         executionId: 'execution_00000000-0000-4000-8000-000000000001',
         nodeId: 'prepare',
-        payload: {},
+        payload: { phase: 'prepare' },
         runId,
         sequence: 2,
         type: 'node.started',

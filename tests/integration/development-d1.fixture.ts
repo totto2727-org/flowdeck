@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import { PiSandbox } from '@/core/feature/pi/sandbox'
@@ -26,11 +26,13 @@ const makeExecute =
   (operation, provided) =>
     Effect.gen(function* () {
       const store = provided ?? (yield* freshStore)
-      return yield* operation.pipe(
-        Effect.provideService(Store, store),
-        Effect.provideService(PiSandbox, getSandbox()),
-        Effect.provide(SecureRandom.layerWebCrypto),
+      const runtime = Layer.mergeAll(
+        Layer.succeed(Store, store),
+        Layer.succeed(PiSandbox, getSandbox()),
+        SecureRandom.layerWebCrypto,
       )
+      // oxlint-disable-next-line rules/no-effect-provide -- The scenario starts or resumes using its own live D1 or failure-injected Store and mock Pi harness.
+      return yield* Effect.provide(operation, runtime)
     })
 
 export const openDevelopmentFixture = Effect.gen(function* () {

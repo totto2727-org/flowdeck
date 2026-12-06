@@ -1,4 +1,4 @@
-import { expect, live } from '@effect/vitest'
+import { expect, layer, live } from '@effect/vitest'
 import { Effect } from 'effect'
 // oxlint-disable-next-line rules/no-effect-subpath-import -- The official HTML renderer is exported only here.
 import { HtmlServer } from 'effect/ui/html'
@@ -29,7 +29,7 @@ const detail: RunDetail = {
     {
       createdAt: timestamp,
       eventId: 'event_00000000-0000-4000-8000-000000000001',
-      payload: {},
+      payload: { source: 'fixture' },
       runId,
       sequence: 1,
       type: 'run.started',
@@ -40,7 +40,7 @@ const detail: RunDetail = {
       eventId: 'event_00000000-0000-4000-8000-000000000002',
       executionId: 'execution_00000000-0000-4000-8000-000000000001',
       nodeId: 'approval',
-      payload: {},
+      payload: { source: 'fixture' },
       runId,
       sequence: 2,
       type: 'node.started',
@@ -52,7 +52,7 @@ const detail: RunDetail = {
     graphId: 'demo-graph',
     revision: 1,
     runId,
-    snapshot: {},
+    snapshot: { active: 'approval' },
     status: 'waiting',
     updatedAt: timestamp,
     workflowId: 'demo',
@@ -90,19 +90,21 @@ const render = HtmlServer.renderToHtml(TraceDetail, { basePath: '/?run=example',
 const approval = Locator.attr('href', '/?run=example&node=approval#node-inspector')
 const publish = Locator.attr('href', '/?run=example&node=publish#node-inspector')
 
-live('moves graph focus with arrow, Home and End keys without changing selection', () =>
-  Effect.gen(function* () {
-    const play = yield* HtmlPlay.make(TraceDetail, { basePath: '/?run=example', detail, selectedNode: 'approval' })
-    yield* play.focus(approval)
-    yield* play.press('ArrowRight')
-    yield* play.expect(publish).toBeFocused()
-    yield* play.press('Home')
-    yield* play.expect(approval).toBeFocused()
-    yield* play.press('End')
-    yield* play.expect(publish).toBeFocused()
-    yield* play.expect(approval).toHaveAttribute('aria-current', 'true')
-  }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
-)
+layer(TestHost.layer(), { excludeTestServices: true })((it) => {
+  it.effect('moves graph focus with arrow, Home and End keys without changing selection', () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TraceDetail, { basePath: '/?run=example', detail, selectedNode: 'approval' })
+      yield* play.focus(approval)
+      yield* play.press('ArrowRight')
+      yield* play.expect(publish).toBeFocused()
+      yield* play.press('Home')
+      yield* play.expect(approval).toBeFocused()
+      yield* play.press('End')
+      yield* play.expect(publish).toBeFocused()
+      yield* play.expect(approval).toHaveAttribute('aria-current', 'true')
+    }).pipe(Effect.scoped),
+  )
+})
 
 live('renders the topology and selected node without JavaScript', () =>
   Effect.gen(function* () {

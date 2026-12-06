@@ -30,7 +30,7 @@ const publishingRun: Run = {
   graphId: 'publishing-2_0_0-graph',
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000001',
-  snapshot: {},
+  snapshot: { active: 'approval' },
   status: 'waiting',
   updatedAt: '2026-10-31T00:00:00.000Z',
   workflowId: publishing.workflowId,
@@ -51,24 +51,26 @@ const runDetail: RunDetail = {
   graph: { edges: [], graphId: publishingRun.graphId, nodes: [], schemaVersion: 1 },
   run: publishingRun,
   shapes: { edges: [], nodes: [] },
-  state: { revision: publishingRun.revision, runId: publishingRun.runId, snapshot: {} },
+  state: { revision: publishingRun.revision, runId: publishingRun.runId, snapshot: publishingRun.snapshot },
 }
 
-const render = (props: Partial<Omit<DashboardProps<never>, 'trace'>>): Effect.Effect<string> => {
+const render = (props?: Partial<Omit<DashboardProps<never>, 'trace'>>): Effect.Effect<string> => {
   const Fixture = Html.component({ message: Schema.Never, model: Schema.Void, name: 'FlowdeckDashboardFixture' }).make({
     init: Function.constVoid,
     update: Function.constVoid,
     view: (html) =>
       Dashboard(html, {
+        // oxlint-disable-next-line rules/no-empty-object -- The payload-free Notice schema requires constructor input even for its None case.
         notice: DashboardNotice.cases.None.make({}),
         runs: [],
         selected: Option.none(),
-        trace: Option.isSome(props.selected ?? Option.none()) ? html.p('Trace fixture') : undefined,
+        trace: Option.isSome(props?.selected ?? Option.none()) ? html.p('Trace fixture') : undefined,
         workflowId: Option.none(),
         workflows: [],
         ...props,
       }),
   })
+  // oxlint-disable-next-line rules/no-empty-object -- The argument is required by the SSR renderer and this harness has no root props.
   return HtmlServer.renderToHtml(Fixture, {}).pipe(Effect.map(({ html }) => html))
 }
 
@@ -168,7 +170,7 @@ describe('explicit recovery forms', () => {
 
 live('renders an empty theme mount without a dashboard hydration boundary', () =>
   Effect.gen(function* () {
-    const html = yield* render({})
+    const html = yield* render()
 
     expect(html).toContain('<div id="flowdeck-theme"></div>')
     expect(html).not.toContain('FlowdeckThemeToggle')

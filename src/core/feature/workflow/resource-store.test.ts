@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, live } from '@effect/vitest'
-import { Array, Context, Deferred, Effect, Fiber, Option, Ref } from 'effect'
+import { Array, Context, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
 import type { Scope } from 'effect'
 
 import { ResourceStore } from './resource-store.ts'
@@ -214,8 +214,10 @@ describe('resource store runtime scope', () => {
         expectTypeOf(initialized).toEqualTypeOf<Effect.Effect<Resource, never, Configuration>>()
         expectTypeOf(store.get(NativeResource)).toEqualTypeOf<Effect.Effect<Option.Option<Resource>>>()
         return (yield* initialized).read()
-      }).pipe(Effect.provide(ResourceStore.layer), Effect.provideService(Configuration, { name: 'configured' }))
-      expect(yield* program).toBe('configured')
+      })
+      const runtime = Layer.merge(ResourceStore.layer, Layer.succeed(Configuration, { name: 'configured' }))
+      // oxlint-disable-next-line rules/no-effect-provide -- Build an isolated ResourceStore with the test initializer's typed Configuration dependency.
+      expect(yield* Effect.provide(program, runtime)).toBe('configured')
     }),
   )
 })

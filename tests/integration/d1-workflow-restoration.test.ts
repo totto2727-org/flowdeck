@@ -23,7 +23,8 @@ live.each(versions)('captures demo dependencies once and executes %s without a c
     const fixture = yield* d1Fixture
     yield* fixture.seedEffect(runId, version)
     const services = Layer.mergeAll(Layer.succeed(Store, fixture.store), testCrypto)
-    const executor = yield* makeDemoExecutor.pipe(Effect.provide(services))
+    // oxlint-disable-next-line rules/no-effect-provide -- Restore a real persisted workflow with the test-owned Store and deterministic IDs.
+    const executor = yield* Effect.provide(makeDemoExecutor, services)
     yield* executor.start(runId)
     const reopened = yield* fixture.freshStore
     expect(yield* reopened.getRun(runId)).toMatchObject({ revision: 2, status: 'waiting' })

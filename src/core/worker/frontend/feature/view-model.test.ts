@@ -18,7 +18,7 @@ const runJson = {
   graphId: 'demo-2_13_7-graph-1',
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000001',
-  snapshot: {},
+  snapshot: { active: 'approval' },
   status: 'waiting',
   updatedAt: '2026-10-31T00:00:00.000Z',
   workflowId: 'demo',
@@ -30,7 +30,7 @@ const detailJson = {
     {
       createdAt: runJson.createdAt,
       eventId: 'event_00000000-0000-4000-8000-000000000001',
-      payload: {},
+      payload: { source: 'fixture' },
       runId: runJson.runId,
       sequence: 1,
       type: 'run.started',
@@ -41,7 +41,7 @@ const detailJson = {
       eventId: 'event_00000000-0000-4000-8000-000000000002',
       executionId: 'execution_00000000-0000-4000-8000-000000000001',
       nodeId: 'approval',
-      payload: {},
+      payload: { source: 'fixture' },
       runId: runJson.runId,
       sequence: 2,
       type: 'run.waiting',
@@ -64,7 +64,7 @@ const detailJson = {
       },
     ],
   },
-  state: { revision: 1, runId: runJson.runId, snapshot: {} },
+  state: { revision: 1, runId: runJson.runId, snapshot: runJson.snapshot },
 } as const
 
 describe('frontend view boundary', () => {

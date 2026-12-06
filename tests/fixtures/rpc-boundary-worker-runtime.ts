@@ -33,7 +33,9 @@ export const loggedEntries = (): string => JSON.stringify(entries)
 const nativeServices = Layer.mergeAll(SecureRandom.layerWebCrypto, Logger.layer([logger]))
 
 export const respond = async <E>(operation: string, effect: Effect.Effect<Schema.Json, E>): Promise<string> => {
-  const encoded = effect.pipe(rpcResponse(operation), Effect.provide(nativeServices))
+  const wire = effect.pipe(rpcResponse(operation))
+  // oxlint-disable-next-line rules/no-effect-provide -- The Workerd RPC test entrypoint supplies only its native response-encoding dependencies.
+  const encoded = Effect.provide(wire, nativeServices)
   // oxlint-disable-next-line rules/no-effect-runtime-run -- Workerd invokes the entrypoint through a native Promise.
   return Effect.runPromise(encoded)
 }

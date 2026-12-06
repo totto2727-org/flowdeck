@@ -22,16 +22,15 @@ export const unavailableDevelopmentBinding = Layer.succeed(DevelopmentWorkflowBi
   start: unavailable,
 })
 
-export const testBinding = (freshStore: Effect.Effect<StoreService>): Layer.Layer<WorkflowBinding> =>
-  Layer.succeed(WorkflowBinding, {
-    resume: (runId) =>
-      Effect.flatMap(freshStore, (persisted) =>
-        resumeRun(runId).pipe(Effect.provideService(Store, persisted), Effect.provide(SecureRandom.layerWebCrypto)),
-      ),
-    start: (runId) =>
-      Effect.flatMap(freshStore, (persisted) =>
-        startRun(runId).pipe(Effect.provideService(Store, persisted), Effect.provide(SecureRandom.layerWebCrypto)),
-      ),
+export const testBinding = (freshStore: Effect.Effect<StoreService>): Layer.Layer<WorkflowBinding> => {
+  const worker = Layer.merge(Layer.effect(Store, freshStore), SecureRandom.layerWebCrypto)
+  const execute = <A, E>(operation: Effect.Effect<A, E, Store | SecureRandom.SecureRandom>): Effect.Effect<A, E> =>
+    // oxlint-disable-next-line rules/no-effect-provide -- Each simulated independent workflow Worker call must reload its Store from real D1.
+    Effect.provide(operation, worker)
+  return Layer.succeed(WorkflowBinding, {
+    resume: (runId) => execute(resumeRun(runId)),
+    start: (runId) => execute(startRun(runId)),
   })
+}
 
 export const testCrypto = deterministicSecureRandom('flowdeck-api')

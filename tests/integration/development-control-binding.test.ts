@@ -1,12 +1,10 @@
 import { expect, live } from '@effect/vitest'
 import { Effect, Schema } from 'effect'
-import { HttpRouter } from 'effect/http'
 
 import { RunDetail } from '@/core/feature/workflow/domain/model'
-import { ApiRoutes } from '@/core/worker/control/feature/router'
 
 import { httpCreated, httpOk, runsPath } from './d1-workflow-http.fixture.ts'
-import { workflowControlLayer } from './development-control-layer.fixture.ts'
+import { openDevelopmentControl } from './development-control-http.fixture.ts'
 import { openDevelopmentFixture } from './development-d1.fixture.ts'
 import { developmentInput, rootOf } from './development-snapshot.fixture.ts'
 
@@ -24,11 +22,7 @@ const createRequest = {
 
 const openControl = Effect.gen(function* () {
   const development = yield* openDevelopmentFixture
-  const routes = ApiRoutes.pipe(HttpRouter.provideRequest(workflowControlLayer(development)))
-  const { handler } = yield* Effect.acquireRelease(
-    Effect.sync(() => HttpRouter.toWebHandler(routes)),
-    (listener) => Effect.promise(async () => listener.dispose()),
-  )
+  const { handler } = yield* openDevelopmentControl(development)
   return {
     handle: (path: string, init: RequestInit): Effect.Effect<Response> =>
       Effect.promise(async () => handler(new Request(new URL(path, 'http://localhost'), init))),

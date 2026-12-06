@@ -1,10 +1,9 @@
 import { expect, live } from '@effect/vitest'
 import { Array, Effect } from 'effect'
-import { SecureRandom } from 'effect/crypto'
 
 import { createRun, resumeRun as resumeWorkflowRun } from '@/bridge/workflow/core/feature/workflow'
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'
-import { EventRange, Store } from '@/core/feature/workflow/services/store'
+import { EventRange } from '@/core/feature/workflow/services/store'
 import type { StoreService } from '@/core/feature/workflow/services/store'
 import { resumeRun, startRun } from '@/user-land/workflow/demo/feature/demo'
 
@@ -54,10 +53,7 @@ const interruptedPublication = Effect.gen(function* () {
   yield* fixture.seedEffect()
   yield* fixture.provideTestServices(startRun(firstRun))
   const store = failTerminalCommit(fixture.store)
-  const operation = resumeRun(firstRun).pipe(
-    Effect.provideService(Store, store),
-    Effect.provide(SecureRandom.layerWebCrypto),
-  )
+  const operation = fixture.provideTestServices(resumeRun(firstRun), store)
   const error = yield* Effect.flip(operation)
   return { error, fixture }
 })

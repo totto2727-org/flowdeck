@@ -39,7 +39,7 @@ type Tool = ReturnType<typeof createWorkspaceTools>[number]
 type Declaration = Pick<Tool, 'constrainedSampling' | 'description' | 'name' | 'parameters'>
 
 const declaration = (tool: Tool): Declaration => ({
-  ...(Predicate.isTruthy(tool.constrainedSampling) ? { constrainedSampling: tool.constrainedSampling } : {}),
+  ...(Predicate.isTruthy(tool.constrainedSampling) && { constrainedSampling: tool.constrainedSampling }),
   description: tool.description,
   name: tool.name,
   parameters: tool.parameters,
@@ -48,6 +48,7 @@ const declaration = (tool: Tool): Declaration => ({
 describe('pi workspace tool declarations', () => {
   test('preserves the official declarations and schema enforcement metadata', () => {
     const workspace = workspaceFixture()
+    // oxlint-disable-next-line rules/no-empty-object -- The SDK needs an entry for the exec backend; defaults expose the official declaration without overriding its options.
     const { tools } = createPiTools({ exec: { [CONTAINER_BACKEND]: {} }, workspace })
     const actual = Array.map(createWorkspaceTools(workspace), declaration)
     expect(actual).toStrictEqual(tools)

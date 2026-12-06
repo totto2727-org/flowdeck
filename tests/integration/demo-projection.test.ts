@@ -14,7 +14,7 @@ const event = (sequence: number, nodeId: NodeId, type: NodeEventType): Extract<R
   eventId: `event_00000000-0000-4000-8000-00000000000${sequence}`,
   executionId: `execution_00000000-0000-4000-8000-00000000000${sequence}`,
   nodeId,
-  payload: {},
+  payload: { revision: 1 },
   runId: 'run_00000000-0000-4000-8000-000000000001',
   sequence,
   type,

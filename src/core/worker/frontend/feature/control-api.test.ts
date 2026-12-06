@@ -13,12 +13,16 @@ import { ControlError, makeControlApi } from './control-api.ts'
 const clientReturning = (body: unknown, status = 200): HttpClient.HttpClient =>
   HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(body, { status }))))
 
+const openControlApi = (client: HttpClient.HttpClient): Effect.Effect<Effect.Success<typeof makeControlApi>> =>
+  // oxlint-disable-next-line rules/no-effect-provide -- The real Control API sees only the scenario's isolated HTTP transport with its exact success or failure response.
+  Effect.provideService(makeControlApi, HttpClient.HttpClient, client)
+
 const run = {
   createdAt: '2026-10-31T00:00:00.000Z',
   graphId: 'demo-1_0_0-graph-1',
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000001',
-  snapshot: {},
+  snapshot: { active: 'approval' },
   status: 'waiting',
   updatedAt: '2026-10-31T00:00:00.000Z',
   workflowId: 'demo',
@@ -28,9 +32,7 @@ const run = {
 describe('control api run decoding', () => {
   live('decodes valid prefixed run identities and named graph identities', () =>
     Effect.gen(function* () {
-      const api = yield* makeControlApi.pipe(
-        Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [run] })),
-      )
+      const api = yield* openControlApi(clientReturning({ runs: [run] }))
       const value = yield* api.runs
       const decoded = Array.getUnsafe(value.runs, 0)
       expect(SemVer.isSemVer(decoded.workflowVersion)).toBe(true)
@@ -55,9 +57,7 @@ describe('control api workflow catalog', () => {
     { graphId: 'demo:1.0.0:graph:1' },
   ])('rejects malformed run response %j at the API boundary', (invalid) =>
     Effect.gen(function* () {
-      const api = yield* makeControlApi.pipe(
-        Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [{ ...run, ...invalid }] })),
-      )
+      const api = yield* openControlApi(clientReturning({ runs: [{ ...run, ...invalid }] }))
       const error = yield* api.runs.pipe(Effect.flip)
       expect(error).toBeInstanceOf(ControlError)
     }),
@@ -65,13 +65,10 @@ describe('control api workflow catalog', () => {
 
   live('decodes workflow responses through the supplied Effect HttpClient', () =>
     Effect.gen(function* () {
-      const api = yield* makeControlApi.pipe(
-        Effect.provideService(
-          HttpClient.HttpClient,
-          clientReturning({
-            workflows: [{ inputs: [], name: 'Review', versions: ['1.0.0', '2.0.0'], workflowId: 'review' }],
-          }),
-        ),
+      const api = yield* openControlApi(
+        clientReturning({
+          workflows: [{ inputs: [], name: 'Review', versions: ['1.0.0', '2.0.0'], workflowId: 'review' }],
+        }),
       )
       const value = yield* api.workflows
       expect(Array.map(Array.getUnsafe(value.workflows, 0).versions, SemVer.format)).toStrictEqual(['1.0.0', '2.0.0'])
@@ -82,9 +79,7 @@ describe('control api workflow catalog', () => {
 describe('recoverable control api responses', () => {
   live('does not pass malformed control responses to the dashboard', () =>
     Effect.gen(function* () {
-      const api = yield* makeControlApi.pipe(
-        Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [{ runId: 17 }] })),
-      )
+      const api = yield* openControlApi(clientReturning({ runs: [{ runId: 17 }] }))
       const error = yield* api.runs.pipe(Effect.flip)
       expect(error).toBeInstanceOf(ControlError)
     }),
@@ -92,9 +87,7 @@ describe('recoverable control api responses', () => {
 
   live('turns unavailable control responses into a recoverable error', () =>
     Effect.gen(function* () {
-      const api = yield* makeControlApi.pipe(
-        Effect.provideService(HttpClient.HttpClient, clientReturning({ error: 'unavailable' }, 503)),
-      )
+      const api = yield* openControlApi(clientReturning({ error: 'unavailable' }, 503))
       const message = yield* api.workflows.pipe(
         Effect.match({ onFailure: (error) => error.message, onSuccess: () => '' }),
       )
@@ -109,7 +102,7 @@ describe('control api outgoing commands', () => {
       const respond = vi.fn<Parameters<typeof HttpClient.make>[0]>(() =>
         Effect.die('Invalid input must never reach transport'),
       )
-      const api = yield* makeControlApi.pipe(Effect.provideService(HttpClient.HttpClient, HttpClient.make(respond)))
+      const api = yield* openControlApi(HttpClient.make(respond))
       const input = { version: SemVer.parseUnsafe('1.0.0'), workflowId: '../invalid' }
       const error = yield* api.start(input).pipe(Effect.flip)
       expect(error).toBeInstanceOf(ControlError)

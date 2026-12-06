@@ -1,12 +1,12 @@
 import { describe, expect, live, test, vi } from '@effect/vitest'
 import { Effect, Layer, Predicate } from 'effect'
-import { HttpRouter } from 'effect/http'
 
 import { ControlApi, ControlError } from '@/core/worker/frontend/feature/control-api'
 import { HttpStatus } from '@/share/feature/http/status'
 
+import type { WebHandler } from './development-control-http.fixture.ts'
 import { developmentInput } from './development-snapshot.fixture.ts'
-import { nativeFixtureRoutes, openNativeFrontend } from './frontend-native-control.fixture.ts'
+import { openFrontendHandler, openNativeFrontend } from './frontend-native-control.fixture.ts'
 
 const origin = 'https://flowdeck.example'
 const startPath = '/runs/start'
@@ -24,9 +24,9 @@ const submit = (path: string, body?: URLSearchParams): Request =>
 const resumePath = (location: string): string =>
   `/runs/${new URL(`${origin}${location}`).searchParams.get('runId')}/resume`
 
+// oxlint-disable-next-line rules/no-empty-object -- Layer.mock turns every omitted method into a defect, so any invalid request that contacts Control fails the test.
 const unexpectedControl = Layer.mock(ControlApi, {})
-const openRejectingFrontend = (): { dispose: () => Promise<void>; handler: (request: Request) => Promise<Response> } =>
-  HttpRouter.toWebHandler(nativeFixtureRoutes.pipe(HttpRouter.provideRequest(unexpectedControl)))
+const openRejectingFrontend = (): WebHandler => openFrontendHandler(unexpectedControl)
 
 describe('native run lifecycle', () => {
   live('starts and resumes a real run through the private Control Fetcher and reads it through the dashboard URL', () =>
@@ -60,7 +60,7 @@ describe('invalid native browser commands', () => {
   test.each([
     { body: form, expected: HttpStatus.forbidden, headers: { origin: 'https://untrusted.example' } },
     { body: form, expected: HttpStatus.forbidden, headers: { origin, 'sec-fetch-site': 'cross-site' } },
-    { body: form, expected: HttpStatus.forbidden, headers: {} },
+    { body: form, expected: HttpStatus.forbidden },
     { body: new URLSearchParams(`${form}&version=2.0.0`), expected: HttpStatus.badRequest, headers: { origin } },
     { body: 'text payload', expected: HttpStatus.unsupportedMediaType, headers: { origin } },
     {
@@ -76,7 +76,13 @@ describe('invalid native browser commands', () => {
   ])('does not contact Control for a command that returns $expected', async ({ body, expected, headers }) => {
     const { dispose, handler } = openRejectingFrontend()
     try {
-      const response = await handler(new Request(`${origin}${startPath}`, { body, headers, method: 'POST' }))
+      const response = await handler(
+        new Request(`${origin}${startPath}`, {
+          body,
+          headers: new Headers(headers),
+          method: 'POST',
+        }),
+      )
       expect(response.status).toBe(expected)
     } finally {
       await dispose()
@@ -102,7 +108,7 @@ describe('ambiguous native command failures', () => {
       Effect.fail(new ControlError({ message: 'Internal failure' })),
     )
     const service = Layer.mock(ControlApi, { start })
-    const { dispose, handler } = HttpRouter.toWebHandler(nativeFixtureRoutes.pipe(HttpRouter.provideRequest(service)))
+    const { dispose, handler } = openFrontendHandler(service)
     try {
       const response = await handler(submit(startPath, form))
       expect(response.status).toBe(HttpStatus.badGateway)

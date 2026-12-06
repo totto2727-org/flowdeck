@@ -84,6 +84,7 @@ const inspect = Effect.gen(function* () {
 export class SourceOwnership extends Context.Service<SourceOwnership, Effect.Success<typeof inspect>>()(
   'flowdeck/test/SourceOwnership',
 ) {
+  // oxlint-disable-next-line rules/no-effect-provide -- The repository inspection suite is a Node entrypoint that owns compiler and file system access.
   public static layer = Layer.effect(this, inspect).pipe(Layer.provide(NodeServices.layer))
 }
 

@@ -26,7 +26,9 @@ const constructor = Effect.gen(function* () {
   const environment = yield* WorkerEnvironment
   return Effect.gen(function* () {
     const state = yield* DurableObjectState
-    const sdk = yield* makePiSdk.pipe(Effect.provide(StoreLive), Effect.provideService(WorkerEnvironment, environment))
+    const host = Layer.merge(StoreLive, Layer.succeed(WorkerEnvironment, environment))
+    // oxlint-disable-next-line rules/no-effect-provide -- The test Durable Object constructor assembles the real Pi SDK against its own Workerd bindings and a persistence trap.
+    const sdk = yield* Effect.provide(makePiSdk, host)
     return yield* exposeSdkMethods(sdk, state)
   })
 })

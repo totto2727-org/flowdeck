@@ -28,7 +28,7 @@ const run: Run = {
   graphId,
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000002',
-  snapshot: {},
+  snapshot: { phase: 'pending' },
   status: 'running',
   updatedAt: timestamp,
   workflowId: input.workflowId,

@@ -32,7 +32,7 @@ const event = (
   eventId: `event_00000000-0000-4000-8000-${String.padStart(idSuffixLength, '0')(`${sequence}`)}`,
   executionId,
   nodeId,
-  payload: {},
+  payload: { revision: 1 },
   runId,
   sequence,
   type: 'node.succeeded',
@@ -82,7 +82,7 @@ describe('workflow events', () => {
     const runEvent: RunEvent = {
       createdAt,
       eventId: 'event_00000000-0000-4000-8000-000000000004',
-      payload: {},
+      payload: { revision: 1 },
       runId,
       sequence: 1,
       type: 'run.started',

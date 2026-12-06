@@ -1,5 +1,5 @@
 import { describe, expect, live, test, vi } from '@effect/vitest'
-import { Data, Effect, Option } from 'effect'
+import { Data, Effect, Layer, Option } from 'effect'
 import { SecureRandom } from 'effect/crypto'
 
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
@@ -24,21 +24,24 @@ describe('shared Pi node effects', () => {
       const submitTurn = vi.fn<PiSandbox['Service']['submitTurn']>(() =>
         Effect.succeed({ commandId: execution.commandId, status: 'running' }),
       )
-      const result = yield* Effect.gen(function* () {
+      const sandbox = Layer.succeed(PiSandbox, {
+        complete: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'completed' }),
+        ensureSession: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'active' }),
+        getTurn: () => Effect.succeed(Option.none()),
+        submitTurn,
+      })
+      const runtime = Layer.mergeAll(
+        sandbox,
+        Layer.succeed(WorkflowCheckpoint, { checkpoint, fail: Effect.die, runId }),
+        ResourceStore.layer,
+        SecureRandom.layerWebCrypto,
+      )
+      const node = Effect.gen(function* () {
         const effects = yield* makePiNodeEffects
         return yield* effects.submit({ execution, prompt: 'Perform an arbitrary task.' })
-      }).pipe(
-        Effect.provideService(PiSandbox, {
-          complete: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'completed' }),
-          ensureSession: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'active' }),
-          getTurn: () => Effect.succeed(Option.none()),
-          submitTurn,
-        }),
-        Effect.provideService(WorkflowCheckpoint, { checkpoint, fail: Effect.die, runId }),
-        Effect.provide(ResourceStore.layer),
-        Effect.provide(SecureRandom.layerWebCrypto),
-        Effect.scoped,
-      )
+      })
+      // oxlint-disable-next-line rules/no-effect-provide -- The isolated Pi run observes this test's sandbox submission and rejects workflow checkpoint writes.
+      const result = yield* Effect.scoped(Effect.provide(node, runtime))
       expect(result).toStrictEqual(outcomes.Waiting())
       expect(checkpoint).not.toHaveBeenCalled()
       expect(submitTurn).toHaveBeenCalledExactlyOnceWith(runId, {

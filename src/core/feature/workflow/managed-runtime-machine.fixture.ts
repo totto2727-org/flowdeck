@@ -19,14 +19,20 @@ const acceptedPhase = 1
 const positivePhase = Schema.Int.check(Schema.isGreaterThan(rejectedPhase))
 const states = Machine.state({
   states: {
+    // oxlint-disable-next-line rules/no-empty-object -- Machine declares this invoking leaf with no state-local schema.
     A: {},
     ASecond: Schema.TaggedStruct('ASecond', { phase: positivePhase }),
+    // oxlint-disable-next-line rules/no-empty-object -- This branching leaf has no state data; its invoke output selects the next state.
     Another: {},
+    // oxlint-disable-next-line rules/no-empty-object -- This terminal operation leaf has no state-local schema.
     B: {},
+    // oxlint-disable-next-line rules/no-empty-object -- Approval verification uses an invoke result, not a state-local schema.
     Check: {},
     Failed: { type: 'final' },
     Final: { type: 'final' },
+    // oxlint-disable-next-line rules/no-empty-object -- Initial pending work has no native state data.
     Pending: {},
+    // oxlint-disable-next-line rules/no-empty-object -- This wait state accepts a Resume event without storing state data.
     Waiting: {},
   },
 })
@@ -50,11 +56,11 @@ const nativeDefinition = Effect.fn('flowdeck.test.defineNativeMachine')(function
     Machine.make({
       effects: {
         a: effect('A', [
-          { payload: {}, type: 'run.started' },
-          { ...node('A'), payload: {}, type: 'node.started' },
+          { payload: { workflowId }, type: 'run.started' },
+          { ...node('A'), payload: { phase: 'prepare' }, type: 'node.started' },
         ]),
         another: Effect.sync(readControls),
-        b: effect('B', [{ ...node('B'), payload: {}, type: 'node.started' }]),
+        b: effect('B', [{ ...node('B'), payload: { phase: 'finish' }, type: 'node.started' }]),
         check,
         prepare: Effect.void,
         secondA: effect('A phase 2', []),
@@ -102,8 +108,6 @@ const nativeMachine = Effect.fn('flowdeck.test.connectNativeMachine')(function* 
           src: 'check',
         },
       },
-      Failed: {},
-      Final: {},
       Pending: { invoke: { onDone: { target: 'A' }, src: 'prepare' } },
       Waiting: { on: { Resume: { target: 'Check' } } },
     },
@@ -130,18 +134,18 @@ const boundaryEvents = (state: State): Readonly<EventDraft[]> => {
   if (states.matches(state, 'Failed')) {
     return [
       { ...node('A'), payload: { reason: 'invalid' }, type: 'node.failed' },
-      { payload: {}, type: 'run.failed' },
+      { payload: { reason: 'invalid phase' }, type: 'run.failed' },
     ]
   }
   if (states.matches(state, 'Waiting')) {
     return [
-      { ...node('A'), payload: {}, type: 'node.succeeded' },
-      { ...node('A'), payload: {}, type: 'run.waiting' },
+      { ...node('A'), payload: { phase: 'prepare' }, type: 'node.succeeded' },
+      { ...node('A'), payload: { reason: 'approval' }, type: 'run.waiting' },
     ]
   }
   return [
-    { ...node('B'), payload: {}, type: 'node.succeeded' },
-    { payload: {}, type: 'run.completed' },
+    { ...node('B'), payload: { phase: 'finish' }, type: 'node.succeeded' },
+    { payload: { outcome: 'success' }, type: 'run.completed' },
   ]
 }
 
