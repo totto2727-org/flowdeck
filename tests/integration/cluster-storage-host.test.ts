@@ -1,22 +1,24 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Data, Effect, Layer, Predicate, Schema } from 'effect'
 import { TestRunner } from 'effect/cluster'
-import { describe, expect } from 'vite-plus/test'
 
 import { machineId, openClusterStorage } from './cluster-storage.fixture.ts'
 
+// oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
 const Advance = Schema.TaggedStruct('Advance', {})
 const StorageTestMachine = Machine.make({
   events: Machine.eventsFromSchemas(Advance),
   id: machineId,
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   root: Machine.state({ states: { advanced: {}, completed: { type: 'final' }, ready: {} } }),
 }).handle({
   initial: { target: 'ready' },
   states: {
     advanced: { on: { Advance: { target: 'completed' } } },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     completed: {},
     ready: { on: { Advance: { target: 'advanced' } } },
   },
@@ -28,10 +30,13 @@ const openHost = Effect.fn('flowdeck.test.openClusterStorageHost')(function* (
 ) {
   const machine = ClusterMachine.make('ClusterStorageTest', StorageTestMachine, { version: '1' })
   const dependencies = Layer.merge(storageLayer, TestRunner.layer)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const context = yield* Layer.build(machine.toLayer().pipe(Layer.provideMerge(dependencies)))
   const send = Effect.gen(function* () {
     const client = yield* machine.entity.client
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     return yield* client('storage-run').send(Advance.make({}))
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   }).pipe(Effect.provideContext(context))
   return { send }
 })
@@ -97,6 +102,7 @@ describe('cluster receipt rollback and host recovery', () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const recovered = yield* openHost(storageLayer)
+          // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
           expect(yield* recovered.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const row = yield* requireCheckpoint(database)
           expect(row).toMatchObject({ machine_id: StorageTestMachine.id, version: '1' })
@@ -117,6 +123,7 @@ describe('cluster checkpoint restoration', () => {
   live('resumes after host disposal and accepts final requests as no-ops', () =>
     Effect.gen(function* () {
       const { database, storageLayer } = yield* openClusterStorage
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted({}))
       const afterFirst = yield* requireCheckpoint(database)
       expect(afterFirst).toMatchObject({ machine_id: StorageTestMachine.id, version: '1' })
@@ -126,11 +133,13 @@ describe('cluster checkpoint restoration', () => {
       yield* Effect.scoped(
         Effect.gen(function* () {
           const second = yield* openHost(storageLayer)
+          // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
           expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const completed = yield* requireCheckpoint(database)
           expect(yield* decodeSnapshotPaths(completed.snapshot_json)).toMatchObject({
             active: [{ path: '' }, { path: 'completed' }],
           })
+          // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
           expect(yield* second.send).toStrictEqual(new ClusterMachine.Accepted({}))
           const noop = yield* requireCheckpoint(database)
           expect(noop.snapshot_json).toBe(completed.snapshot_json)
@@ -153,6 +162,7 @@ describe('incompatible cluster checkpoints', () => {
   ] as const)('rejects incompatible %s without changing persisted state', ([_label, reason, mutation]) =>
     Effect.gen(function* () {
       const { database, storageLayer } = yield* openClusterStorage
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       expect(yield* acceptInFreshHost(storageLayer)).toStrictEqual(new ClusterMachine.Accepted({}))
       yield* Effect.promise(async () => database.exec(mutation))
       const before = yield* persisted(database)

@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, vi } from '@effect/vitest'
 import { QueryExecutionError, QueryPreparationError } from '@totto2727/reylo/effect'
 import { Data, Effect, Exit, Fiber } from 'effect'
-import { describe, expect, vi } from 'vite-plus/test'
 
 import { clientFor, insertValue, makeD1TestDatabases, queriesFor, readValue } from './test-fixture.ts'
 

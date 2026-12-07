@@ -18,5 +18,6 @@ export const DevelopmentRunLive = PiRun.make(
       const context = Context.merge(ambient, services)
       return yield* exposeDevelopmentCommands(services, context)
     })
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   }).pipe(Effect.provide(QueryDatabaseBinding)),
 )

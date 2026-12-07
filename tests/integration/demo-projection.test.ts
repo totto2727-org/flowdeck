@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, DateTime, HashMap, Option } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import type { NodeId } from '@/core/feature/workflow/domain/identity'
 import type { EventType, RunEvent } from '@/core/feature/workflow/domain/model'
@@ -14,6 +14,7 @@ const event = (sequence: number, nodeId: NodeId, type: NodeEventType): Extract<R
   eventId: `event_00000000-0000-4000-8000-00000000000${sequence}`,
   executionId: `execution_00000000-0000-4000-8000-00000000000${sequence}`,
   nodeId,
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   payload: {},
   runId: 'run_00000000-0000-4000-8000-000000000001',
   sequence,

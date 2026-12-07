@@ -33,6 +33,7 @@ export const loggedEntries = (): string => JSON.stringify(entries)
 const nativeServices = Layer.mergeAll(BrowserCrypto.layer, Logger.layer([logger]))
 
 export const respond = async <E>(operation: string, effect: Effect.Effect<Schema.Json, E>): Promise<string> => {
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const encoded = effect.pipe(rpcResponse(operation), Effect.provide(nativeServices))
   // oxlint-disable-next-line rules/no-effect-runtime-run -- Workerd invokes the entrypoint through a native Promise.
   return Effect.runPromise(encoded)

@@ -1,12 +1,11 @@
 // oxlint-disable-next-line rules/no-node-imports -- An isolated VM evaluates the exact inline script used before browser hydration.
 import { runInNewContext } from 'node:vm'
 
-import { live } from '@effect/vitest'
+import { describe, expect, live, test, vi } from '@effect/vitest'
 import { Effect, Predicate } from 'effect'
 import type { Scope } from 'effect'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { ThemeToggle } from './theme-toggle.tsx'
 import { browserTheme, selectTheme, serverTheme, subscribeTheme, themeBootstrap, themeStorageKey } from './theme.ts'

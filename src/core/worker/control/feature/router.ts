@@ -165,4 +165,5 @@ export const ApiRoutes = HttpRouter.use((router) => {
     HttpRouter.route('POST', '/api/runs/:runId/resume', resumeRun),
   ]
   return router.addAll(routes)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 }).pipe(Layer.provide(apiMiddleware))

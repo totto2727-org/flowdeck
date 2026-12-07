@@ -102,4 +102,5 @@ export const D1ClusterMachineStorage = Layer.effect(
       load: makeLoad(run),
     })
   }),
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 ).pipe(Layer.provide(AlchemyQueryExecutorLive))

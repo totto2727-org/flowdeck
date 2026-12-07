@@ -14,16 +14,18 @@ export const createWorkspaceTools = (
   backendId = CONTAINER_BACKEND,
 ): ToolRegistration[] => {
   const { tools, execute } = createPiTools({
+    // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
     exec: { [backendId]: {} },
     workspace,
   })
 
   return Array.map(tools, (tool): ToolRegistration => ({
-    ...(tool.constrainedSampling ? { constrainedSampling: tool.constrainedSampling } : {}),
+    ...(tool.constrainedSampling ? { constrainedSampling: tool.constrainedSampling } : undefined),
     description: tool.description,
     async execute(args, api, context): Promise<ToolExecutionResult> {
       const { content, isError } = await execute(
         { arguments: args, id: api.callId, name: tool.name },
+        // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
         Predicate.isNullish(context.abortSignal) ? {} : { abortSignal: context.abortSignal },
       )
       return { isError, output: content }

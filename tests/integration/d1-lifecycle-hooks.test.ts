@@ -1,7 +1,6 @@
 import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { Array, Effect, Layer, Ref } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import type { Run } from '@/core/feature/workflow/domain/model'
 import { LifecycleHook } from '@/core/feature/workflow/lifecycle'
@@ -40,6 +39,7 @@ const executorWithHooks = (
   hook: typeof LifecycleHook.Service,
 ): Effect.Effect<Effect.Success<typeof makeDemoExecutor>> => {
   const services = Layer.mergeAll(Layer.succeed(Store, store), BrowserCrypto.layer, Layer.succeed(LifecycleHook, hook))
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return makeDemoExecutor.pipe(Effect.provide(services))
 }
 

@@ -26,7 +26,12 @@ const constructor = Effect.gen(function* () {
   const environment = yield* WorkerEnvironment
   return Effect.gen(function* () {
     const state = yield* DurableObjectState
-    const sdk = yield* makePiSdk.pipe(Effect.provide(StoreLive), Effect.provideService(WorkerEnvironment, environment))
+    const sdk = yield* makePiSdk.pipe(
+      // oxlint-disable-next-line rules/no-effect-provide -- The test worker boundary provides StoreLive.
+      Effect.provide(StoreLive),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test worker boundary provides WorkerEnvironment.
+      Effect.provideService(WorkerEnvironment, environment),
+    )
     return yield* exposeSdkMethods(sdk, state.raw)
   })
 })

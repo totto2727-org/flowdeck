@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Effect, Predicate } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import {
   approvalCheckpoints,
@@ -25,6 +24,7 @@ describe('demo native invoke restoration', () => {
         attempt: 1,
         executionId: restore.executionId,
         nodeId: restore.phase,
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         payload: {},
         type: 'node.started',
       })
@@ -38,10 +38,12 @@ const observeNativeReplacement = Effect.fn('flowdeck.test.observeDemoRuntimeRepl
   implementation: (typeof implementations)[number],
 ) {
   const record = yield* recordedCheckpoints
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const waiting = yield* startUntilApproval(implementation).pipe(Effect.scoped, Effect.provide(record.services))
   const initialEvents = yield* record.events
   const resumed = yield* restoreThroughCompletion(implementation, waiting, record).pipe(
     Effect.scoped,
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provide(record.services),
   )
   return { initialEvents, recorded: yield* record.events, resumed, waiting }

@@ -26,6 +26,7 @@ const stateConfig = (labels: DemoLabels) =>
   ({
     // Native document order defines graph node order and snapshot active-state order.
     states: {
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       Ready: {},
       prepare: DemoData.cases.prepare.annotate({ description: 'task', title: labels.prepare }),
       approval: DemoData.cases.approval.annotate({ description: 'checkpoint', title: 'Manual approval' }),
@@ -62,6 +63,7 @@ export const publish = (
     const checkpoint = yield* WorkflowCheckpoint
     yield* checkpoint.checkpoint([
       { type: 'node.succeeded', ...nodeEvent('approval', state.approvalExecutionId), payload: { approved: true } },
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { type: 'node.started', ...nodeEvent('publish', state.publishExecutionId), payload: {} },
     ])
     return {
@@ -87,7 +89,9 @@ export const demoBoundaryEvents = (state: DemoNativeState): Readonly<EventDraft[
     const data = Option.getOrThrow(states.get(state, 'approval'))
     return [
       { type: 'node.succeeded', ...nodeEvent('prepare', data.prepareExecutionId), payload: { output: data.prepared } },
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { type: 'node.started', ...nodeEvent('approval', data.approvalExecutionId), payload: {} },
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { type: 'run.waiting', ...nodeEvent('approval', data.approvalExecutionId), payload: {} },
     ]
   }
@@ -95,6 +99,7 @@ export const demoBoundaryEvents = (state: DemoNativeState): Readonly<EventDraft[
     const data = Option.getOrThrow(states.get(state, 'completed'))
     return [
       { type: 'node.succeeded', ...nodeEvent('publish', data.publishExecutionId), payload: { output: data.result } },
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { payload: {}, type: 'run.completed' },
     ]
   }

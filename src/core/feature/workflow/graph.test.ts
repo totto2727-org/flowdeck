@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test, vi } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { Effect } from 'effect'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { allocationGraph, alternativeGraph, executableGraph, resume } from './graph-machine.fixture.ts'
 import { projectMachineGraph } from './graph.ts'

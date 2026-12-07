@@ -26,6 +26,7 @@ export const LocalSecurity = Layer.succeed(FrontendSecurity, {
     FLOWDECK_ACCESS_AUD: developmentAccess.aud,
   },
 })
+// oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
 export const RuntimeSecurity = Layer.succeed(FrontendSecurity, {})
 
 export const ProductionSecurity = Layer.effect(

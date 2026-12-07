@@ -64,6 +64,7 @@ export const makeContainerLease = Effect.gen(function* () {
   return {
     initialize,
     renew: async (host: ContainerHost) => {
+      // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
       const renewal = renew(host).pipe(Effect.provideContext(context), Effect.map(Option.getOrUndefined))
       // oxlint-disable-next-line rules/no-effect-runtime-run -- Native SDK callbacks reuse the existing activation context when called from outside Effect.
       return Effect.runPromise(renewal)

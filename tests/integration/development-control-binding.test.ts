@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Effect, Schema } from 'effect'
 import { HttpRouter } from 'effect/http'
-import { expect } from 'vite-plus/test'
 
 import { RunDetail } from '@/core/feature/workflow/domain/model'
 import { ApiRoutes } from '@/core/worker/control/feature/router'
@@ -25,6 +24,7 @@ const createRequest = {
 
 const openControl = Effect.gen(function* () {
   const development = yield* openDevelopmentFixture
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(workflowControlLayer(development)))
   const { handler } = yield* Effect.acquireRelease(
     Effect.sync(() => HttpRouter.toWebHandler(routes)),

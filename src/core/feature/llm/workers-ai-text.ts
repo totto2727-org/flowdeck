@@ -34,6 +34,7 @@ export const makeWorkersAiText = Effect.gen(function* () {
      * at construction so a Machine invoke cannot select a different caller runtime.
      * This is only SDK context closure, not a second binding or inference executor.
      */
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
     const output = yield* client.run(model, { ...input, stream: false }).pipe(Effect.provideContext(context))
     const text = yield* decodeTextOutput(output)
     return Predicate.isString(text) ? text : text.response

@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { DateTime, Effect, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { RpcCreateRun, RpcRunDetail, RpcWorkflowsResponse } from '@/core/feature/workflow/rpc/contract'
 
@@ -33,6 +32,7 @@ const details = Effect.gen(function* () {
       {
         createdAt: timestamp,
         eventId: 'event_00000000-0000-4000-8000-000000000001',
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         payload: {},
         runId,
         sequence: 1,
@@ -44,6 +44,7 @@ const details = Effect.gen(function* () {
         eventId: 'event_00000000-0000-4000-8000-000000000002',
         executionId: 'execution_00000000-0000-4000-8000-000000000001',
         nodeId: 'prepare',
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         payload: {},
         runId,
         sequence: 2,

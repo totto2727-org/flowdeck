@@ -21,6 +21,7 @@ export const exposeDevelopmentCommands = Effect.fn('flowdeck.development.exposeR
 ) {
   const sdk = Context.get(services, PiSdk)
   const executor = Context.get(services, DevelopmentExecutor)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const respond = yield* makeRpcResponse.pipe(Effect.provideContext(context))
   const command = (operation: string, execute: typeof executor.start) => (input: RunId) =>
     decodeRunId(input).pipe(
@@ -28,6 +29,7 @@ export const exposeDevelopmentCommands = Effect.fn('flowdeck.development.exposeR
       Effect.as(commandAcknowledgement),
       respond(operation),
       // Cloudflare invokes each exported callback with the context captured at activation.
+      // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
       Effect.provideContext(context),
     )
   const native = yield* exposeDevelopmentNative(sdk)

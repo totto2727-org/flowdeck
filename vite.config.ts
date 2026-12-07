@@ -23,7 +23,6 @@ const retainedRustFormatting = [
   'src/app.css',
 ]
 
-// oxlint-disable-next-line import/no-default-export -- Vite loads the default configuration export.
 export default defineConfig({
   fmt: {
     arrowParens: 'always',

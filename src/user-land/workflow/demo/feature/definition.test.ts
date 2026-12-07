@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Data, DateTime, Effect, Schema, SemVer } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { GraphDefinition } from '@/core/feature/workflow/domain/model'
@@ -102,6 +101,7 @@ describe('demo persisted snapshot validation', () => {
     { graphId: 'other-graph' },
     { workflowVersion: demoVersion2 },
     { status: 'running' },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     { snapshot: { machine: {}, schemaVersion: 1, version: '1.0.0' } },
   ] as const)('rejects inconsistent persisted identity or native state %j', (change) =>
     Effect.gen(function* () {

@@ -103,6 +103,7 @@ export const makeHarnessSandbox = (
             return session(options.modelId, run.status === 'completed' ? 'completed' : 'active')
           }).pipe(
             // SDK callbacks re-enter the activation-owned context without rebuilding its Layer.
+            // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
             Effect.provideContext(context),
             Effect.mapError(
               (cause) => new ExternalError({ cause, kind: 'service', operation: 'initialize Pi resource' }),

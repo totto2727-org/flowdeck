@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, expectTypeOf, live, vi } from '@effect/vitest'
 import type { PreparedStatement } from 'alchemy/Cloudflare/D1'
 import { Data, Effect, Exit, Fiber, Layer } from 'effect'
-import { expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeD1Batch } from '@/core/feature/d1/batch'
 import { D1Client } from '@/core/feature/d1/client'
@@ -27,6 +26,7 @@ live('executes already prepared statements without preparing inside batch', () =
     const prepare = vi.fn<typeof D1Client.Service.prepare>(() => {
       throw new AdapterFixtureError({ message: 'Preparation must happen before batch' })
     })
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     const batch = yield* makeD1Batch.pipe(Effect.provideService(D1Client, { ...client, prepare }))
     yield* batch([prepared])
     expect(prepare).not.toHaveBeenCalled()

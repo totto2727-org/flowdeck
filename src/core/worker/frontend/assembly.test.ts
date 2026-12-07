@@ -1,10 +1,9 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test, vi } from '@effect/vitest'
 import { WorkerEnvironment, WorkerExecutionContext } from 'alchemy/Cloudflare/Workers'
 import type { WorkerExecutionContextAccess } from 'alchemy/Cloudflare/Workers'
 import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Data, Effect, Layer, Schema } from 'effect'
 import { HttpEffect } from 'effect/http'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { ControlApi, ControlError } from '@/core/worker/frontend/feature/control-api'
 import { HttpStatus } from '@/share/feature/http/status'
@@ -42,6 +41,7 @@ const host = (
   Layer.mergeAll(
     Layer.succeed(WorkerEnvironment, environment),
     Layer.succeed(WorkerExecutionContext, workerContext(admission)),
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     Layer.mock(RuntimeContext, { Type: 'test', env: {}, id: 'frontend-request' }),
   )
 
@@ -50,11 +50,13 @@ const completeLayer = (
   admission?: WorkerExecutionContextAccess,
 ): Layer.Layer<
   Layer.Success<typeof FrontendRequestLayer> | RuntimeContext | WorkerEnvironment | WorkerExecutionContext
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
 > => FrontendRequestLayer.pipe(Layer.provideMerge(host(environment, admission)))
 
 const deniedCases = [
   {
     admission: admitted(),
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     environment: {},
     message: 'Access is not configured.',
     status: HttpStatus.serviceUnavailable,
@@ -93,6 +95,7 @@ describe('frontend access admission', () => {
         },
       }
       const layer = completeLayer(bindings, admission)
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       const operation = frontendRequest.pipe(Effect.provide(layer))
       const handler = HttpEffect.toWebHandler(operation)
       const response = await handler(new Request('https://flowdeck.example/'))
@@ -105,6 +108,7 @@ describe('frontend access admission', () => {
 
 const requestApi = Effect.fn('flowdeck.test.constructRequestControlClient')(function* (binding: ControlBinding) {
   const layer = completeLayer({ ...env, CONTROL: binding }, admitted())
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return yield* ControlApi.pipe(Effect.provide(layer))
 })
 

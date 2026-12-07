@@ -25,9 +25,11 @@ export const workflowsLayer = (
 ): Layer.Layer<Workflows> => {
   const bindings = Layer.mergeAll(testBinding(freshStore), unavailableDevelopmentBinding)
   const workflows = Predicate.isNullish(registry)
-    ? Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(Layer.provide(bindings))
+    ? // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
+      Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(Layer.provide(bindings))
     : Layer.succeed(WorkflowRegistry, registry)
   const services = Layer.mergeAll(workflows, Layer.succeed(Store, store), testCrypto)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(services))
 }
 
@@ -37,6 +39,7 @@ export const makeApi = (
   registry?: Readonly<RegisteredWorkflow[]>,
 ): WebHandler => {
   const work = workflowsLayer(store, freshStore, registry)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(work))
   return HttpRouter.toWebHandler(routes)
 }

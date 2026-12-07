@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { Array, Data, Effect, Option, Predicate, Schema, String } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { CommandId, SessionId, TurnReceipt, TurnRequest } from '@/core/feature/pi/model'
 

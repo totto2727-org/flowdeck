@@ -1,10 +1,9 @@
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { Machine } from '@typeonce/effect-machine'
 import { AIBinding, WorkerEnvironment, WorkersAIError } from 'alchemy/Cloudflare/Workers'
 import { makeWorkerRuntimeContext } from 'alchemy/Cloudflare/Workers/WorkerRuntimeContext'
 import { RuntimeContext } from 'alchemy/RuntimeContext'
 import { Context, Data, Deferred, Effect, Exit, Fiber, Schema } from 'effect'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeWorkersAiText, WorkersAiText, WorkersAiTextModelSchema, workersAiTextModel } from './workers-ai-text.ts'
 
@@ -17,8 +16,11 @@ class InferenceFailure extends Data.TaggedError('InferenceFailure')<{ message: s
 const makeText = (run: Inference): Effect.Effect<WorkersAiText['Service']> => {
   const runtime = makeWorkerRuntimeContext('synthetic-ai')
   return makeWorkersAiText.pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provide(AIBinding),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provideService(WorkerEnvironment, { AI: { run } }),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provideService(RuntimeContext, runtime),
   )
 }
@@ -27,6 +29,7 @@ const states = Machine.state({
   states: {
     completed: { type: 'final' },
     failed: { type: 'final' },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     generate: {},
     review: Schema.TaggedStruct('review', { text: Schema.String }),
   },
@@ -43,13 +46,16 @@ const machine = Machine.make({
         notify(text)
       }),
   },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   events: Machine.events({}),
   id: 'workers-ai-text-test',
   root: states,
 }).handle({
   initial: { target: 'generate' },
   states: {
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     completed: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     failed: {},
     generate: {
       invoke: {
@@ -71,7 +77,9 @@ const runMachine = Effect.fn(function* (text: WorkersAiText['Service'], review: 
   })
   return yield* run.pipe(
     Effect.scoped,
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provideService(WorkersAiText, text),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provideService(ReviewObserver, review),
     Effect.timeout('2 seconds'),
   )
@@ -137,12 +145,12 @@ describe('workers AI failure handling and runtime capture', () => {
       const text = yield* makeText(vi.fn<Inference>().mockResolvedValue({ response: 'original' }))
       const unexpected = vi.fn<Inference>().mockResolvedValue({ response: 'replacement' })
       const runtime = makeWorkerRuntimeContext('replacement')
-      const result = yield* text
-        .generate({ prompt: 'Write' })
-        .pipe(
-          Effect.provideService(WorkerEnvironment, { AI: { run: unexpected } }),
-          Effect.provideService(RuntimeContext, runtime),
-        )
+      const result = yield* text.generate({ prompt: 'Write' }).pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
+        Effect.provideService(WorkerEnvironment, { AI: { run: unexpected } }),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
+        Effect.provideService(RuntimeContext, runtime),
+      )
       expect(result).toBe('original')
       expect(unexpected).not.toHaveBeenCalled()
     }),
@@ -194,7 +202,9 @@ describe('machine invocation of workers AI', () => {
       const snapshot = yield* Machine.start(machine).pipe(
         Effect.flatMap((ref) => ref.state),
         Effect.scoped,
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(WorkersAiText, stoppedText),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(ReviewObserver, vi.fn<Review>()),
       )
       const text = yield* makeText(vi.fn<Inference>().mockResolvedValue({ response: 'resumed' }))
@@ -206,7 +216,9 @@ describe('machine invocation of workers AI', () => {
       })
       const state = yield* resume.pipe(
         Effect.scoped,
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(WorkersAiText, text),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(ReviewObserver, review),
         Effect.timeout('2 seconds'),
       )

@@ -46,6 +46,7 @@ interface PiEventInput {
   type: 'node.started' | 'node.succeeded' | 'node.failed' | 'run.waiting'
 }
 
+// oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
 export const piNodeEvent = ({ execution, nodeId, payload = {}, type }: PiEventInput): EventDraft => ({
   attempt: execution.attempt,
   executionId: execution.executionId,

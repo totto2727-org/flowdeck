@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, DateTime, Result, Schema, SemVer } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { CreateRun, GraphDefinition, NodeShape, Run, RunEvent, RunState, WorkflowVersion } from './model.ts'
 
@@ -17,12 +17,14 @@ const run = {
   graphId: 'demo-1_0_0-graph-1',
   revision: 1,
   runId: `run_${uuid}`,
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   snapshot: {},
   status: 'waiting',
   updatedAt: '2026-10-24T00:00:00.000Z',
   workflowId: 'demo',
   workflowVersion: '1.0.0',
 } as const
+// oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
 const state = { revision: 1, runId: run.runId, snapshot: {} }
 const event = {
   attempt: 1,
@@ -30,6 +32,7 @@ const event = {
   eventId: `event_${uuid}`,
   executionId: `execution_${uuid}`,
   nodeId: 'prepare',
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   payload: {},
   runId: run.runId,
   sequence: 1,
@@ -87,6 +90,7 @@ describe('workflow event wire contracts', () => {
       const input = {
         createdAt: event.createdAt,
         eventId: event.eventId,
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         payload: {},
         runId: event.runId,
         sequence: 1,

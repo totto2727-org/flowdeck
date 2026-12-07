@@ -18,7 +18,9 @@ export const capture = <A, E>(operation: Effect.Effect<A, E, Crypto.Crypto>): Ef
     })
     const exit = yield* operation.pipe(
       Effect.exit,
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provide(BrowserCrypto.layer),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provide(Logger.layer([logger])),
     )
     return { entries, exit }

@@ -1,7 +1,6 @@
 import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, test } from '@effect/vitest'
 import { Array, Cause, Effect, Exit, Option, Result } from 'effect'
-import { describe, expect, expectTypeOf, test } from 'vite-plus/test'
 
 import { ExternalError, NotFound } from '@/core/feature/workflow/domain/errors'
 
@@ -21,6 +20,7 @@ import type { Rfc9457ProblemDetails } from './problem.ts'
 
 live('captures Crypto at initialization and responds repeatedly without operation-level provision', () =>
   Effect.gen(function* () {
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     const respond = yield* makeRpcResponse.pipe(Effect.provide(BrowserCrypto.layer))
     const operation = Effect.fail(new NotFound({ resource: 'private' }))
     const first = respond('first')(operation)

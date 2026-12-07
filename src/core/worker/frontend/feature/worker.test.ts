@@ -1,7 +1,7 @@
+import { describe, expectTypeOf, test } from '@effect/vitest'
 import type { HttpApplicationEffect } from '@effront/core/http'
 import type { Effect, Scope } from 'effect'
 import type { HttpServerRequest } from 'effect/http'
-import { describe, expectTypeOf, test } from 'vite-plus/test'
 
 import type { ControlApi } from './control-api.ts'
 import type { makeWebWorker } from './worker.ts'

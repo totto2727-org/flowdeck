@@ -32,11 +32,13 @@ const useWorkflowSelection = (workflows: DashboardData['workflows'], setData: Up
   const firstWorkflow = Option.getOrUndefined(Array.head(workflows))
   const [workflowId, setWorkflowId] = useState(firstWorkflow?.workflowId ?? '')
   const [version, setVersion] = useState(firstVersion(firstWorkflow))
+  // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
   const [inputs, setInputs] = useState<Inputs>({})
   const choose = useCallback(
     (item: WorkflowSummary): void => {
       setWorkflowId(item.workflowId)
       setVersion(firstVersion(item))
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       setInputs({})
       // oxlint-disable-next-line unicorn/no-null -- DashboardData uses null for absent selection on the existing server contract.
       setData((current) => ({ ...current, selected: null }))

@@ -1,6 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// oxlint-disable-next-line import/no-default-export -- Playwright loads the default configuration export.
 export default defineConfig({
   fullyParallel: false,
   outputDir: '../../tmp/acceptance/test-results',

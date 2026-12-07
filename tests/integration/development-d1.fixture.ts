@@ -28,8 +28,11 @@ const makeExecute =
     Effect.gen(function* () {
       const store = provided ?? (yield* freshStore)
       return yield* operation.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(Store, store),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(PiSandbox, getSandbox()),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provide(BrowserCrypto.layer),
       )
     })
@@ -57,4 +60,5 @@ export const openDevelopmentFixture = Effect.gen(function* () {
   }
 })
 
+// oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
 export const developmentApiCrypto = TestCrypto.layer('development-api').pipe(Layer.provide(BrowserCrypto.layer))

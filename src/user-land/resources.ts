@@ -23,4 +23,5 @@ export const WorkerResources = Effect.gen(function* () {
   const control = yield* Control
   const frontend = yield* Frontend
   return { control, development, frontend, workflow, workflows }
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 }).pipe(Effect.provide(ApplicationLayer))

@@ -43,5 +43,6 @@ export default DemoWorkflow.make(
     main: import.meta.url,
     workersDev: { enabled: false, previewsEnabled: false },
   },
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   entry.pipe(Effect.provide(BrowserCrypto.layer)),
 )

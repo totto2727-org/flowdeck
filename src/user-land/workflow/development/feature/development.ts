@@ -62,6 +62,7 @@ const terminalEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> =
         payload: { output: completed.value.result },
         type: 'node.succeeded',
       }),
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { payload: {}, type: 'run.completed' },
     ]
   }
@@ -74,6 +75,7 @@ const terminalEvents = (state: DevelopmentNativeState): Readonly<EventDraft[]> =
         payload: { message: failed.value.message },
         type: 'node.failed',
       }),
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       { payload: {}, type: 'run.failed' },
     ]
   }
@@ -122,6 +124,7 @@ const program = Effect.gen(function* () {
     },
     mapError: () => new InvalidSnapshot({ message: 'Development machine execution failed' }),
     resume: (state: DevelopmentNativeState) =>
+      // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
       Machine.resume(DevelopmentMachine, state).pipe(Effect.provideService(PiNodeEffects, pi)),
     start: (state: DevelopmentNativeState) =>
       Effect.gen(function* () {
@@ -131,6 +134,7 @@ const program = Effect.gen(function* () {
           task: input.task,
           version: input.version,
           workflowId: 'jcode-development',
+          // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
         }).pipe(Effect.provideService(PiNodeEffects, pi))
       }),
     status: developmentStatus,

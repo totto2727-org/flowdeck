@@ -28,6 +28,7 @@ export const DevelopmentStates = Machine.state({
       annotations: taskAnnotations('Implement task'),
       // Preserve the native implementation transition order.
       states: {
+        // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
         allocate: {},
         intent: executionState,
         awaiting: executionState,
@@ -39,6 +40,7 @@ export const DevelopmentStates = Machine.state({
       annotations: taskAnnotations('Verify and fix'),
       // Preserve the native verification transition order.
       states: {
+        // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
         allocate: {},
         intent: executionState,
         awaiting: executionState,
@@ -94,6 +96,7 @@ const pi = {
       const checkpoint = yield* WorkflowCheckpoint
       const effects = yield* PiNodeEffects
       yield* checkpoint.checkpoint([
+        // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
         ...(input.nodeId === 'implement' ? [{ payload: {}, type: 'run.started' } satisfies EventDraft] : []),
         piNodeEvent({ execution: input.execution, nodeId: input.nodeId, type: 'node.started' }),
       ])
@@ -264,7 +267,9 @@ export const DevelopmentMachine = Machine.make({
         },
       },
     },
+    // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
     completed: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
     failed: {},
   },
 })

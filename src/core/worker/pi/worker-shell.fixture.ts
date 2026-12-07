@@ -67,6 +67,7 @@ const handle = Effect.fn('flowdeck.test.dispatchWorkerShellProbe')((request: glo
 const fetch = Request.pipe(
   Effect.flatMap(handle),
   Effect.map(HttpServerResponse.fromWeb),
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   Effect.provideService(Store, store),
   Effect.scoped,
 )

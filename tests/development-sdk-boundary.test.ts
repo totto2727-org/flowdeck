@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Effect, Schedule, Schema } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { openDevelopmentSdk } from './fixtures/development-sdk-host.ts'
 

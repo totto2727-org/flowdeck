@@ -103,6 +103,7 @@ export const resumeCommittedInvoke = Effect.fn('flowdeck.test.resumeCommittedDem
     const ref = yield* Machine.resume(native, restored)
     const boundary = yield* Machine.waitFor(ref, ({ state }) => states.matches(state, next))
     return Option.getOrThrow(states.get(boundary.state, next))
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   }).pipe(Effect.scoped, Effect.provide(record.services))
   return { events: yield* record.events, result }
 })
@@ -144,7 +145,9 @@ export const restoreThroughCompletion = Effect.fn('flowdeck.test.restoreDemoThro
 })
 
 export const firstCheckpoints = ({ prepareExecutionId }: ApprovalData): EventDraft[] => [
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { payload: {}, type: 'run.started' },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { attempt: 1, executionId: prepareExecutionId, nodeId: 'prepare', payload: {}, type: 'node.started' },
 ]
 
@@ -160,7 +163,9 @@ export const approvalCheckpoints = ({
     payload: { output: prepared },
     type: 'node.succeeded',
   },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { attempt: 1, executionId: approvalExecutionId, nodeId: 'approval', payload: {}, type: 'node.started' },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { attempt: 1, executionId: approvalExecutionId, nodeId: 'approval', payload: {}, type: 'run.waiting' },
 ]
 
@@ -174,6 +179,7 @@ export const resumedCheckpoints = (data: ApprovalData, { publishExecutionId }: P
     payload: { approved: true },
     type: 'node.succeeded',
   },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { attempt: 1, executionId: publishExecutionId, nodeId: 'publish', payload: {}, type: 'node.started' },
 ]
 
@@ -185,5 +191,6 @@ export const completionCheckpoints = ({ publishExecutionId, result }: PublishDat
     payload: { output: result },
     type: 'node.succeeded',
   },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   { payload: {}, type: 'run.completed' },
 ]

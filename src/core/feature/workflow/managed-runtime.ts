@@ -18,9 +18,10 @@ export type { EventDraft } from '@/core/feature/workflow/lifecycle'
 export { ManagedSnapshot, encodeManagedSnapshot, restoreManagedSnapshot } from './managed-snapshot.ts'
 export type { ManagedRestoration } from './managed-snapshot.ts'
 
-// oxlint-disable-next-line eslint/no-redeclare -- The native machine protocol uses ResumeEvent as both the schema and the event type.
+// oxlint-disable-next-line rules/no-empty-object, eslint/no-redeclare -- The native machine protocol uses ResumeEvent as both the schema and the event type.
 export const ResumeEvent = Schema.TaggedStruct('Resume', {})
 export type ResumeEvent = typeof ResumeEvent.Type
+// oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
 export const resumeEvent: ResumeEvent = ResumeEvent.make({})
 
 /** Command-local persistence capability. Storage errors fail the host, not a business invoke outcome. */
@@ -120,6 +121,7 @@ const runCommand = <State, NativeError, Output>(
     const { refReady, storageFailure } = yield* commandLatches
     const opening = canonical.status === 'pending' ? program.start(state) : program.resume(state)
     const ref = yield* opening.pipe(
+      // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
       Effect.provideService(WorkflowCheckpoint, makeCheckpoint(runId, storageFailure, refReady)),
       Effect.mapError(program.mapError),
     )
@@ -155,6 +157,7 @@ const executor = <State, NativeError, Output>(
       }),
     ).pipe(
       // Lazy native invokes share one volatile resource scope until boundary ACK and teardown.
+      // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
       Effect.provide(ResourceStore.layer),
       Effect.catchDefect((cause) =>
         Effect.fail(new ExternalError({ cause, kind: 'service', operation: 'execute native machine' })),

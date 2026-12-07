@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { ConfigProvider, Effect, Function } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { developmentAccess, FrontendSecurity, LocalSecurity, RuntimeSecurity } from '@/core/worker/frontend/access'
 import { authorizeAccess } from '@/core/worker/frontend/access-auth'
@@ -13,6 +12,7 @@ const selectedApplication = (
   values: Record<string, string>,
 ): Effect.Effect<Effect.Success<typeof applicationMode>, Effect.Error<typeof applicationMode>> => {
   const provider = ConfigProvider.fromUnknown(values)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return applicationMode.pipe(Effect.provideService(ConfigProvider.ConfigProvider, provider))
 }
 
@@ -25,6 +25,7 @@ describe('final application composition', () => {
 
   live('selects production application mode by default', () =>
     Effect.gen(function* () {
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       expect(yield* selectedApplication({})).toBe('production')
       expect(yield* selectedApplication({ ALCHEMY_DEV: 'false' })).toBe('production')
     }),
@@ -32,6 +33,7 @@ describe('final application composition', () => {
 
   live('injects fixed local settings without bypassing the common authorization', () =>
     Effect.gen(function* () {
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       const security = yield* FrontendSecurity.pipe(Effect.provide(LocalSecurity))
       expect(security.dev).toStrictEqual({
         access: developmentAccess,
@@ -51,6 +53,7 @@ describe('final application composition', () => {
 
   live('provides no deployment resource props at the fixed runtime capture boundary', () =>
     Effect.gen(function* () {
+      // oxlint-disable-next-line rules/no-effect-provide, rules/no-empty-object -- The test harness provides scoped test layers or services. The test fixture or API requires an empty object literal.
       expect(yield* FrontendSecurity.pipe(Effect.provide(RuntimeSecurity))).toStrictEqual({})
     }),
   )

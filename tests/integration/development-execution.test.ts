@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, DateTime, Effect, MutableRef, Option, Schema } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { CommandId } from '@/core/feature/pi/model'
 import { ExternalError, InvalidOperation } from '@/core/feature/workflow/domain/errors'

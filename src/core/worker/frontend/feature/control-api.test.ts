@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, vi } from '@effect/vitest'
 import { Array, DateTime, Effect, SemVer } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
-import { describe, expect, vi } from 'vite-plus/test'
 
 import { ControlError, makeControlApi } from './control-api.ts'
 
@@ -19,6 +18,7 @@ const run = {
   graphId: 'demo-1_0_0-graph-1',
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000001',
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   snapshot: {},
   status: 'waiting',
   updatedAt: '2026-10-31T00:00:00.000Z',
@@ -30,6 +30,7 @@ describe('control api run decoding', () => {
   live('decodes valid prefixed run identities and named graph identities', () =>
     Effect.gen(function* () {
       const api = yield* makeControlApi.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [run] })),
       )
       const value = yield* api.runs
@@ -57,6 +58,7 @@ describe('control api workflow catalog', () => {
   ])('rejects malformed run response %j at the API boundary', (invalid) =>
     Effect.gen(function* () {
       const api = yield* makeControlApi.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [{ ...run, ...invalid }] })),
       )
       const error = yield* api.runs.pipe(Effect.flip)
@@ -67,6 +69,7 @@ describe('control api workflow catalog', () => {
   live('decodes workflow responses through the supplied Effect HttpClient', () =>
     Effect.gen(function* () {
       const api = yield* makeControlApi.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(
           HttpClient.HttpClient,
           clientReturning({
@@ -84,6 +87,7 @@ describe('recoverable control api responses', () => {
   live('does not pass malformed control responses to the dashboard', () =>
     Effect.gen(function* () {
       const api = yield* makeControlApi.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(HttpClient.HttpClient, clientReturning({ runs: [{ runId: 17 }] })),
       )
       const error = yield* api.runs.pipe(Effect.flip)
@@ -94,6 +98,7 @@ describe('recoverable control api responses', () => {
   live('turns unavailable control responses into a recoverable error', () =>
     Effect.gen(function* () {
       const api = yield* makeControlApi.pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(HttpClient.HttpClient, clientReturning({ error: 'unavailable' }, 503)),
       )
       const message = yield* api.workflows.pipe(
@@ -110,6 +115,7 @@ describe('control api outgoing commands', () => {
       const respond = vi.fn<Parameters<typeof HttpClient.make>[0]>(() =>
         Effect.die('Invalid input must never reach transport'),
       )
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       const api = yield* makeControlApi.pipe(Effect.provideService(HttpClient.HttpClient, HttpClient.make(respond)))
       const input = { version: SemVer.parseUnsafe('1.0.0'), workflowId: '../invalid' }
       const error = yield* api.start(input).pipe(Effect.flip)

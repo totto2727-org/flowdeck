@@ -101,6 +101,7 @@ export const makePiHarness = (store: StoreService): PiHarness => {
   const state = MutableRef.make<HarnessState>({
     completeCalls: [],
     ensureCalls: 0,
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     receipts: {},
     session: { model: 'test-model', sessionId: '1', status: 'active' },
     submissions: [],
@@ -111,6 +112,7 @@ export const makePiHarness = (store: StoreService): PiHarness => {
   }
   return {
     clearReceipts: (): void => {
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       MutableRef.update(state, (current) => ({ ...current, receipts: {} }))
     },
     finishTurn: (node): void => {

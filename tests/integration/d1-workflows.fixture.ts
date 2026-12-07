@@ -18,7 +18,13 @@ export { command, demoWorkflowName, newRun, now, primaryGraph, version1, version
 const provideTestServices = <A, E>(
   effect: Effect.Effect<A, E, Store | Crypto.Crypto>,
   store: StoreService,
-): Effect.Effect<A, E> => effect.pipe(Effect.provideService(Store, store), Effect.provide(BrowserCrypto.layer))
+): Effect.Effect<A, E> =>
+  effect.pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides the D1 Store service.
+    Effect.provideService(Store, store),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides BrowserCrypto.layer.
+    Effect.provide(BrowserCrypto.layer),
+  )
 
 // Each scenario owns real workerd databases and closes them in its Effect scope.
 export const d1Fixture = Effect.gen(function* () {

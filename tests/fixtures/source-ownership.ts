@@ -84,6 +84,7 @@ const inspect = Effect.gen(function* () {
 export class SourceOwnership extends Context.Service<SourceOwnership, Effect.Success<typeof inspect>>()(
   'flowdeck/test/SourceOwnership',
 ) {
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   public static layer = Layer.effect(this, inspect).pipe(Layer.provide(NodeServices.layer))
 }
 

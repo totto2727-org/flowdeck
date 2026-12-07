@@ -29,6 +29,7 @@ export const newRun = (runId: string, version: WorkflowVersion = version1): Effe
     }
   })
 
+// oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
 export const command = (overrides: Partial<CommitCommand> = {}): CommitCommand => ({
   commitId: 'commit_00000000-0000-4000-8000-000000000001',
   events: [
@@ -38,6 +39,7 @@ export const command = (overrides: Partial<CommitCommand> = {}): CommitCommand =
       eventId: 'event_00000000-0000-4000-8000-000000000001',
       executionId: 'execution_00000000-0000-4000-8000-000000000001',
       nodeId: 'prepare',
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       payload: {},
       type: 'node.started',
     },

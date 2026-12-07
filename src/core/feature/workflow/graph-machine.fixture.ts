@@ -6,6 +6,7 @@ const implementation = Machine.state({
     completed: { type: 'final' },
     implement: {
       annotations: { description: 'task', title: 'Implement task' },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       states: { accepted: { type: 'final' }, submit: {} },
     },
     verify: { annotations: { description: 'task', title: 'Verify task' } },
@@ -26,17 +27,20 @@ export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')
           execute('verify')
         }),
       },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       events: Machine.events({}),
       id: 'executable-graph',
       root: implementation,
     }).handle({
       initial: { target: 'implement' },
       states: {
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         completed: {},
         implement: {
           initial: { target: 'implement.submit' },
           onDone: { branches: 'handoff', resolve: ({ select }) => select.verify() },
           states: {
+            // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
             accepted: {},
             submit: { invoke: { onDone: { target: 'implement.accepted' }, src: 'implement' } },
           },
@@ -49,6 +53,7 @@ export const executableGraph = Effect.fn('flowdeck.test.prepareExecutableGraph')
 
 const allocation = Machine.state({
   states: {
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     allocate: {},
     approval: { annotations: { description: 'checkpoint', title: 'Approval' } },
     completed: { type: 'final' },
@@ -60,6 +65,7 @@ export const allocationGraph = Effect.fn('flowdeck.test.prepareAllocationGraph')
   Effect.sync(() =>
     Machine.make({
       effects: { allocate: Effect.sync(allocate), publish: Effect.void },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       events: Machine.events({ Resume: {} }),
       root: allocation,
     }).handle({
@@ -67,6 +73,7 @@ export const allocationGraph = Effect.fn('flowdeck.test.prepareAllocationGraph')
       states: {
         allocate: { invoke: { onDone: { target: 'publish' }, src: 'allocate' } },
         approval: { on: { Resume: { target: 'allocate' } } },
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         completed: {},
         publish: { invoke: { onDone: { target: 'completed' }, src: 'publish' } },
       },
@@ -74,6 +81,7 @@ export const allocationGraph = Effect.fn('flowdeck.test.prepareAllocationGraph')
   ),
 )
 
+// oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
 export const resume = Schema.TaggedStruct('Resume', {}).make({})
 
 const alternatives = Machine.state({
@@ -85,6 +93,7 @@ const alternatives = Machine.state({
 })
 
 export const alternativeGraph = Machine.make({
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   events: Machine.events({ Approve: {}, Resume: {} }),
   root: alternatives,
 }).handle({
@@ -94,7 +103,9 @@ export const alternativeGraph = Machine.make({
       // Native transition order determines the projected combined edge label.
       on: { Resume: { target: 'publish' }, Approve: { target: 'publish' } },
     },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     completed: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     publish: {},
   },
 })

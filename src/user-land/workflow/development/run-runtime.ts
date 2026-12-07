@@ -21,10 +21,13 @@ export const makeDevelopmentRunRuntime = Effect.gen(function* () {
   const environment = yield* WorkerEnvironment
   const workerEnvironment = Layer.succeed(WorkerEnvironment, environment)
   const dependencies = Layer.mergeAll(store, BrowserCrypto.layer, workerEnvironment)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const sdk = Layer.effect(PiSdk, loadSdk).pipe(Layer.provideMerge(dependencies))
   const sandbox = Layer.effect(
     PiSandbox,
     Effect.map(PiSdk, (service) => service.sandbox),
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   ).pipe(Layer.provideMerge(sdk))
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   return Layer.effect(DevelopmentExecutor, makeDevelopmentExecutor).pipe(Layer.provideMerge(sandbox))
 })

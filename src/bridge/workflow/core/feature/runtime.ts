@@ -20,6 +20,8 @@ type WorkflowRuntime<E, R> = Layer.Layer<
 // The composition root supplies the installed workflows.
 export const makeWorkflowRuntime = <E, R>(registry: Layer.Layer<WorkflowRegistry, E, R>): WorkflowRuntime<E, R> => {
   const dependencies = Layer.mergeAll(WorkflowStoreLive, registry, BrowserCrypto.layer)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const live = Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(dependencies))
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   return Layer.mergeAll(live, BrowserCrypto.layer).pipe(Layer.provide(QueryDatabaseBinding))
 }

@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { DateTime, Result, Schema, SemVer } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import {
   Run as DomainRun,
@@ -18,6 +18,7 @@ const runJson = {
   graphId: 'demo-2_13_7-graph-1',
   revision: 1,
   runId: 'run_00000000-0000-4000-8000-000000000001',
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   snapshot: {},
   status: 'waiting',
   updatedAt: '2026-10-31T00:00:00.000Z',
@@ -30,6 +31,7 @@ const detailJson = {
     {
       createdAt: runJson.createdAt,
       eventId: 'event_00000000-0000-4000-8000-000000000001',
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       payload: {},
       runId: runJson.runId,
       sequence: 1,
@@ -41,6 +43,7 @@ const detailJson = {
       eventId: 'event_00000000-0000-4000-8000-000000000002',
       executionId: 'execution_00000000-0000-4000-8000-000000000001',
       nodeId: 'approval',
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       payload: {},
       runId: runJson.runId,
       sequence: 2,
@@ -64,6 +67,7 @@ const detailJson = {
       },
     ],
   },
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   state: { revision: 1, runId: runJson.runId, snapshot: {} },
 } as const
 

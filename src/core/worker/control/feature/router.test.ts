@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
 import { Effect, Schema } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import type { Workflows } from '@/core/feature/workflow/services/workflows'
 

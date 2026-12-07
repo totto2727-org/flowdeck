@@ -9,6 +9,7 @@ import { makeWorkflowRegistry } from '@/bridge/workflow/user-land/feature/regist
 import { WorkflowRegistry } from '@/core/feature/workflow/services/workflow-definition'
 
 const WorkflowRegistryLive = Layer.effect(WorkflowRegistry, makeWorkflowRegistry).pipe(
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   Layer.provide(WorkflowBindingsLive),
 )
 const WorkflowRuntimeLive = makeWorkflowRuntime(WorkflowRegistryLive)
@@ -26,5 +27,6 @@ export default Workflow.make(
       workersDev: { enabled: false, previewsEnabled: false },
     }
   }),
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   makeWorkflowRpc.pipe(Effect.provide(WorkflowRuntimeLive)),
 )

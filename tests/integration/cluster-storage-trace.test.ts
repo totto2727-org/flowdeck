@@ -1,7 +1,6 @@
-import { live } from '@effect/vitest'
+import { expect, live, vi } from '@effect/vitest'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Array, Effect, Option } from 'effect'
-import { expect, vi } from 'vite-plus/test'
 
 import type { D1Client } from '@/core/feature/d1/client'
 

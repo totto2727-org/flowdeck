@@ -12,7 +12,6 @@ export const DeploymentState = Layer.unwrap(
   ),
 )
 
-// oxlint-disable-next-line import/no-default-export -- The Alchemy CLI loads the default stack from this config file.
 export default Stack(
   'flowdeck',
   { providers: providers(), state: DeploymentState },

@@ -33,7 +33,9 @@ export const demoVersion2Machine = Machine.make({
       Effect.gen(function* () {
         const checkpoint = yield* WorkflowCheckpoint
         yield* checkpoint.checkpoint([
+          // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
           { payload: {}, type: 'run.started' },
+          // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
           { type: 'node.started', ...nodeEvent('prepare', state.prepareExecutionId), payload: {} },
         ])
         return {
@@ -64,6 +66,7 @@ export const demoVersion2Machine = Machine.make({
       },
     },
     approval: { on: { Resume: { data: ({ state }) => approvalData(state), target: 'allocatingPublish' } } },
+    // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
     completed: {},
     prepare: {
       invoke: {
@@ -113,8 +116,10 @@ export const demoVersion2Definition = {
       isReplyBoundary: demoBoundary,
       mapError: demoRuntimeError,
       resume: (state: Machine.Snapshot<typeof demoVersion2States>) =>
+        // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
         Machine.resume(demoVersion2Machine, state).pipe(Effect.provideService(Crypto.Crypto, crypto)),
       start: (_state: Machine.Snapshot<typeof demoVersion2States>) =>
+        // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
         Machine.start(demoVersion2Machine).pipe(Effect.provideService(Crypto.Crypto, crypto)),
       status: demoStatus,
     }

@@ -9,6 +9,7 @@ import { forwardDevelopmentRun } from './forward-run.ts'
 import { DevelopmentRunLive } from './run.ts'
 
 const services = Layer.mergeAll(DevelopmentRunLive, BrowserCrypto.layer)
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 const entry = forwardDevelopmentRun.pipe(Effect.provide(services))
 
 // oxlint-disable-next-line import/no-default-export -- Alchemy consumes the default workflow Worker entry for this bundle.

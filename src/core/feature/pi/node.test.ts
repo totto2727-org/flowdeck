@@ -1,7 +1,6 @@
 import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { describe, expect, live, test, vi } from '@effect/vitest'
 import { Data, Effect } from 'effect'
-import { describe, expect, test, vi } from 'vite-plus/test'
 
 import { WorkflowCheckpoint } from '@/core/feature/workflow/managed-runtime'
 import { ResourceStore } from '@/core/feature/workflow/resource-store'
@@ -31,14 +30,18 @@ describe('shared Pi node effects', () => {
         const effects = yield* makePiNodeEffects
         return yield* effects.submit({ execution, prompt: 'Perform an arbitrary task.' })
       }).pipe(
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(PiSandbox, {
           complete: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'completed' }),
           ensureSession: () => Effect.succeed({ model: 'test', sessionId: '1', status: 'active' }),
           getTurn: () => Effect.succeed(absentTurn),
           submitTurn,
         }),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provideService(WorkflowCheckpoint, { checkpoint, fail: Effect.die, runId }),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provide(ResourceStore.layer),
+        // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
         Effect.provide(BrowserCrypto.layer),
         Effect.scoped,
       )

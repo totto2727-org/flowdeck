@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Cause, Effect, Exit, Option, SemVer } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { ExternalError, InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import type { Run } from '@/core/feature/workflow/domain/model'

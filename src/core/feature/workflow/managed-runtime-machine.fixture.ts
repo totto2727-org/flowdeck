@@ -19,14 +19,20 @@ const acceptedPhase = 1
 const positivePhase = Schema.Int.check(Schema.isGreaterThan(rejectedPhase))
 const states = Machine.state({
   states: {
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     A: {},
     ASecond: Schema.TaggedStruct('ASecond', { phase: positivePhase }),
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     Another: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     B: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     Check: {},
     Failed: { type: 'final' },
     Final: { type: 'final' },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     Pending: {},
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     Waiting: {},
   },
 })
@@ -54,10 +60,13 @@ const nativeDefinition = Effect.fn('flowdeck.test.defineNativeMachine')(function
       },
       effects: {
         a: effect('A', [
+          // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
           { payload: {}, type: 'run.started' },
+          // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
           { ...node('A'), payload: {}, type: 'node.started' },
         ]),
         another: Effect.sync(readControls),
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         b: effect('B', [{ ...node('B'), payload: {}, type: 'node.started' }]),
         check,
         prepare: Effect.void,
@@ -103,7 +112,9 @@ const nativeMachine = Effect.fn('flowdeck.test.connectNativeMachine')(function* 
           src: 'check',
         },
       },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       Failed: {},
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       Final: {},
       Pending: { invoke: { onDone: { target: 'A' }, src: 'prepare' } },
       Waiting: { on: { Resume: { target: 'Check' } } },
@@ -131,17 +142,22 @@ const boundaryEvents = (state: State): Readonly<EventDraft[]> => {
   if (states.matches(state, 'Failed')) {
     return [
       { ...node('A'), payload: { reason: 'invalid' }, type: 'node.failed' },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       { payload: {}, type: 'run.failed' },
     ]
   }
   if (states.matches(state, 'Waiting')) {
     return [
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       { ...node('A'), payload: {}, type: 'node.succeeded' },
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       { ...node('A'), payload: {}, type: 'run.waiting' },
     ]
   }
   return [
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     { ...node('B'), payload: {}, type: 'node.succeeded' },
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     { payload: {}, type: 'run.completed' },
   ]
 }

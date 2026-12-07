@@ -72,12 +72,15 @@ export const makeControlFetch = Effect.gen(function* () {
 })
 
 const nativeControlFetch = Layer.effect(FetchHttpClient.Fetch, makeControlFetch)
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 const controlHttpClient = FetchHttpClient.layer.pipe(Layer.provide(nativeControlFetch))
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 const controlApi = Layer.effect(ControlApi, makeControlApi).pipe(Layer.provide(controlHttpClient))
 const admission = Layer.effect(FrontendAdmission, makeFrontendAdmission)
 const requestDependencies = Layer.mergeAll(admission, controlApi)
 
 /** Builds the frontend graph per request using that request's native bindings. */
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 export const FrontendRequestLayer = Layer.effect(WebWorker, makeWebWorker).pipe(Layer.provideMerge(requestDependencies))
 
 const checkAdmission = FrontendAdmission.pipe(Effect.flatMap((service) => service.check))

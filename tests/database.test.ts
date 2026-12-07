@@ -1,7 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types'
-import { live } from '@effect/vitest'
+import { describe, expect, live } from '@effect/vitest'
 import { Array, Effect } from 'effect'
-import { describe, expect } from 'vite-plus/test'
 
 import { openD1WorkflowTestDatabase } from './integration/d1-workflow-database.fixture.ts'
 

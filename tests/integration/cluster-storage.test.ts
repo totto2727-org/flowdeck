@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, test } from '@effect/vitest'
 import { ClusterMachine } from '@typeonce/effect-machine/cluster'
 import { Effect, Exit, Fiber, Option } from 'effect'
 import type { Layer } from 'effect'
 import { ClusterError, Snowflake } from 'effect/cluster'
-import { describe, expect, expectTypeOf, test } from 'vite-plus/test'
 
 import type { D1ClusterMachineStorage } from '@/core/feature/cluster/d1-storage'
 import type { D1Client } from '@/core/feature/d1/client'
@@ -83,6 +82,7 @@ live('roundtrips every optional public snapshot field through a newly constructe
     const value: ClusterMachine.Checkpoint = {
       ...checkpoint(),
       snapshot: makeMachineSnapshot({
+        // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
         active: [{ path: '' }, { path: 'ready', value: { empty: {}, nested: [emptyJsonValue, true, 3, '日本語'] } }],
         completed: [
           { path: 'first' },

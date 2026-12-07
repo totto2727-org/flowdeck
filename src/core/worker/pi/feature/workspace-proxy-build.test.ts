@@ -1,10 +1,10 @@
 // oxlint-disable-next-line rules/no-node-imports -- Vite requires a decoded native filesystem path for the isolated fixture output folder.
 import { fileURLToPath } from 'node:url'
 
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Data, Option, Predicate } from 'effect'
 import { build } from 'vite-plus'
 import type { Plugin } from 'vite-plus'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { workspaceProxyBuild } from './workspace-proxy-build.ts'
 

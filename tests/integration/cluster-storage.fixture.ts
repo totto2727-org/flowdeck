@@ -13,6 +13,7 @@ export const address = ({
   id = 'run',
   shard = 1,
   type = 'machine',
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
 }: Address = {}): EntityAddress.EntityAddress =>
   EntityAddress.make({
     entityId: EntityId.make(id),
@@ -39,17 +40,22 @@ export const checkpoint = (requestId = request, path = 'ready'): ClusterMachine.
 export const storageWithClient = (
   client: typeof D1Client.Service,
 ): Effect.Effect<typeof ClusterMachine.Storage.Service> => {
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const layer = D1ClusterMachineStorage.pipe(Layer.provide(Layer.succeed(D1Client, client)))
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return ClusterMachine.Storage.pipe(Effect.provide(layer))
 }
 
 export const openClusterStorage = Effect.gen(function* () {
   const { database } = yield* openD1WorkflowTestDatabase
   const layer = nativeClientLayer(database)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const nativeClient = D1Client.pipe(Effect.provide(layer))
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const storageLayer = D1ClusterMachineStorage.pipe(Layer.provide(layer))
   return {
     database,
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     freshStorage: ClusterMachine.Storage.pipe(Effect.provide(storageLayer)),
     nativeClient,
     storageLayer,

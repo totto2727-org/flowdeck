@@ -57,6 +57,7 @@ const openRoutes = Effect.fn('flowdeck.test.openParentHttp')(function* (listRuns
     resumeRun: unused,
   }
   const available = Layer.succeed(Workflows, workflows)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const routes = ApiRoutes.pipe(HttpRouter.provideRequest(available))
   return yield* Effect.acquireRelease(
     Effect.sync(() => HttpRouter.toWebHandler(routes)),

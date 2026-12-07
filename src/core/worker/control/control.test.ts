@@ -1,9 +1,8 @@
-import { live } from '@effect/vitest'
+import { describe, expect, expectTypeOf, live, vi } from '@effect/vitest'
 import { WorkerEnvironment } from 'alchemy/Cloudflare/Workers'
 import type { Scope } from 'effect'
 import { Effect, Result, Schema } from 'effect'
 import { HttpEffect } from 'effect/http'
-import { describe, expect, expectTypeOf, vi } from 'vite-plus/test'
 
 import { makeControl } from './control.ts'
 
@@ -26,6 +25,7 @@ const withWorkflowBinding = (
   http: ControlFetch,
   listWorkflows: WorkflowMethod,
 ): ReturnType<typeof HttpEffect.toWebHandler> =>
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   HttpEffect.toWebHandler(http.pipe(Effect.provideService(WorkerEnvironment, { WORKFLOW: { listWorkflows } })))
 
 const request = (): Request => new Request('https://control.internal/api/workflows')

@@ -12,8 +12,11 @@ export const makeWorkflowRunStore = Effect.gen(function* () {
   const binding = yield* QueryDatabase(database)
   const client = Layer.succeed(D1Client, D1Client.fromBinding(binding))
   return D1StoreLive.pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
     Layer.provide(DatabaseQueriesLive),
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
     Layer.provide(AlchemyQueryExecutorLive),
+    // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
     Layer.provide(client),
   )
 })

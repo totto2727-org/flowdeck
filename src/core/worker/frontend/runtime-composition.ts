@@ -14,4 +14,5 @@ import FrontendLive from './frontend.ts'
  * This fixed composition needs no runtime phase or development-mode decision.
  * See alchemy/src/Cloudflare/Workers/WorkerBridge.ts and alchemy/src/Platform.ts.
  */
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 export const FrontendRuntimeLayer = FrontendLive.pipe(Layer.provide(RuntimeSecurity))

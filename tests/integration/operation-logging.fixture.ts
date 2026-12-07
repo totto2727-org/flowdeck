@@ -28,8 +28,11 @@ export const capture = <A, E>(
     const { entries, logger } = yield* recordLogs
     const exit = yield* operation.pipe(
       Effect.exit,
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provide(BrowserCrypto.layer),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provide(Logger.layer([logger])),
     )
     return { entries, exit }
@@ -47,6 +50,7 @@ export const getRuns = (
       resumeRun: listRuns,
     }
     const services = Layer.succeed(Workflows, workflows)
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     const routes = ApiRoutes.pipe(HttpRouter.provideRequest(services))
     const handler = yield* Effect.acquireRelease(
       Effect.sync(() => HttpRouter.toWebHandler(routes)),

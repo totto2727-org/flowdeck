@@ -1,8 +1,8 @@
 import { BrowserCrypto } from '@effect/platform-browser'
+import { vi } from '@effect/vitest'
 import { makeRpcStub } from 'alchemy/Cloudflare/Workers'
 import type { Crypto } from 'effect'
 import { Data, Effect, Layer } from 'effect'
-import { vi } from 'vite-plus/test'
 
 import { makeWorkflowRegistry } from '@/bridge/workflow/user-land/feature/registration'
 import { WorkflowBinding } from '@/bridge/workflow/user-land/feature/workflow-binding'
@@ -26,7 +26,9 @@ export const disconnectedRegistry = Effect.fn('flowdeck.test.disconnectWorkflow'
     },
   })
   return yield* makeWorkflowRegistry.pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provideService(WorkflowBinding, binding),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     Effect.provide(unavailableDevelopmentBinding),
   )
 })
@@ -41,6 +43,7 @@ export const withRegistry = <A, E, R>(
     Layer.succeed(WorkflowRegistry, registry),
     BrowserCrypto.layer,
   )
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return operation.pipe(Effect.provide(services))
 }
 

@@ -1,6 +1,8 @@
+import { describe, expect, test } from '@effect/vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vite-plus/test'
+// oxlint-disable-next-line rules/require-effect-vitest -- Vitest static hoisting requires importing vi directly from vite-plus/test.
+import { vi } from 'vite-plus/test'
 
 import { Dashboard } from './dashboard.tsx'
 import type { DashboardData, loadDashboard, resumeRun, selectRun, startRun } from './server.ts'

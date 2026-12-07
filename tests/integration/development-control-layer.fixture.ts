@@ -25,5 +25,10 @@ export const workflowControlLayer = ({ execute, store }: Fixture): Layer.Layer<W
   const fallback = Layer.succeed(WorkflowBinding, { resume: offline, start: offline })
   const services = Layer.mergeAll(Layer.succeed(Store, store), development, fallback, developmentApiCrypto)
   const registry = Layer.effect(WorkflowRegistry, makeWorkflowRegistry)
-  return Layer.effect(Workflows, makeWorkflows).pipe(Layer.provide(registry), Layer.provide(services))
+  return Layer.effect(Workflows, makeWorkflows).pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides the workflow registry layer.
+    Layer.provide(registry),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test services.
+    Layer.provide(services),
+  )
 }

@@ -36,6 +36,7 @@ type Change = Readonly<{
 const commit = Effect.fn(function* (dependencies: Dependencies, run: Run, change: Change) {
   const { drafts, runId, snapshot, status } = change
   const updatedAt = yield* DateTime.now
+  // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
   const resumed: Readonly<EventDraft[]> = run.status === 'waiting' ? [{ payload: {}, type: 'run.resumed' }] : []
   const events = yield* Effect.forEach(Array.appendAll(resumed, drafts), (draft) =>
     dependencies.eventId().pipe(Effect.map((id) => ({ ...draft, createdAt: updatedAt, eventId: id }))),

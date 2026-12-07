@@ -33,7 +33,9 @@ const commands = Effect.gen(function* () {
 // The complete layer starts once per durable object activation.
 const activate = Effect.gen(function* () {
   const runtime = yield* makeDemoRunRuntime
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   return commands.pipe(Effect.provide(runtime))
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 }).pipe(Effect.provide(QueryDatabaseBinding))
 
 // Each logical run name resolves to one object. Checkpoints live in D1.

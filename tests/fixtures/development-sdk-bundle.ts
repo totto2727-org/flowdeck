@@ -18,6 +18,7 @@ const outDir = fileURLToPath(new URL('../../tmp/development-sdk-build', import.m
 const virtual = makeEffectVirtualEntry(
   {
     SdkBoundary: {
+      // oxlint-disable-next-line rules/no-empty-object -- The runtime or protocol API requires an empty object literal.
       constructor: Effect.succeed(Effect.succeed({})),
       kind: 'durableObject',
       services: Context.empty(),
@@ -68,4 +69,5 @@ export const bundleDevelopmentSdk = Effect.gen(function* () {
   const plugins = [workspaceProxyBuild(), workspaceProxyBuild(), virtualEntry(virtual)]
   const result = yield* Effect.promise(async () => compile(plugins))
   return yield* modulesFrom(result)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 }).pipe(Effect.provide(NodeServices.layer))

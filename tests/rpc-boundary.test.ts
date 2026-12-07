@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Effect, MutableRef, Option, Result } from 'effect'
-import { expect } from 'vite-plus/test'
 
 import { collectRpcBoundary, requiredPrivateMarkers, presentMarkers } from './rpc-boundary-wire.fixture.ts'
 import { compileRpcBoundary, openRpcBoundary } from './rpc-boundary.fixture.ts'

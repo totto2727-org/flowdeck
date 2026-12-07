@@ -6,6 +6,7 @@ import { FrontendSecurity } from './access.ts'
 import { frontendRequest, FrontendRequestLayer } from './assembly.ts'
 import { Frontend } from './definition.ts'
 
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 const fetch = frontendRequest.pipe(Effect.provide(FrontendRequestLayer), Effect.orDie)
 
 /** A native binding is decoded and resolved only while a request is executing. */

@@ -19,8 +19,11 @@ export const makeHarness = Effect.fn('flowdeck.test.openManagedRuntime')(functio
     afterCommit: typeof LifecycleHook.Service = noObserver,
   ) {
     return yield* makeManagedExecutor(definition).pipe(
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provideService(Store, persistence.store),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provideService(LifecycleHook, afterCommit),
+      // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
       Effect.provide(BrowserCrypto.layer),
     )
   })

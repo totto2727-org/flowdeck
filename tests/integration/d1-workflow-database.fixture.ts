@@ -41,24 +41,34 @@ const migrate = Effect.fn('flowdeck.test.migrateD1')(function* (database: D1Data
 
 export const nativeClientLayer = (database: D1Database): Layer.Layer<D1Client> => {
   const binding = Layer.succeed(D1Binding, database)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return NativeD1Client.pipe(Layer.provide(binding))
 }
 
 export const clientForDatabase = (database: D1Database): Effect.Effect<typeof D1Client.Service> =>
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   D1Client.pipe(Effect.provide(nativeClientLayer(database)))
 
 export const databaseQueriesLayer = (client: Layer.Layer<D1Client>): Layer.Layer<DatabaseQueries> =>
-  DatabaseQueriesLive.pipe(Layer.provide(AlchemyQueryExecutorLive), Layer.provide(client))
+  DatabaseQueriesLive.pipe(
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides the AlchemyQueryExecutorLive layer.
+    Layer.provide(AlchemyQueryExecutorLive),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides the D1Client layer.
+    Layer.provide(client),
+  )
 
 export const queriesWithClient = (client: typeof D1Client.Service): Effect.Effect<typeof DatabaseQueries.Service> => {
   const layer = Layer.succeed(D1Client, client)
   const queries = databaseQueriesLayer(layer)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return DatabaseQueries.pipe(Effect.provide(queries))
 }
 
 export const storeWithClient = (client: Layer.Layer<D1Client>): Effect.Effect<StoreService> => {
   const queries = databaseQueriesLayer(client)
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const store = D1StoreLive.pipe(Layer.provide(queries))
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   return Store.pipe(Effect.provide(store))
 }
 
@@ -69,9 +79,12 @@ type D1Services = Readonly<{
 
 const fixtureServices = (database: D1Database): D1Services => {
   const QueriesLive = databaseQueriesLayer(nativeClientLayer(database))
+  // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
   const StoreLive = D1StoreLive.pipe(Layer.provide(QueriesLive))
   return {
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     freshQueries: DatabaseQueries.pipe(Effect.provide(QueriesLive)),
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     freshStore: Store.pipe(Effect.provide(StoreLive)),
   }
 }

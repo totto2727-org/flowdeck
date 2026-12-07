@@ -1,6 +1,6 @@
 import { createPiTools } from '@cloudflare/computer/tools/pi-ai'
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Option, Predicate } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { missingGreeting, replayWorkspaceTool, workspaceFixture } from './workspace.fixture.ts'
 import { CONTAINER_BACKEND, createWorkspaceTools, WORKER_SHELL_BACKEND } from './workspace.ts'
@@ -39,6 +39,7 @@ type Tool = ReturnType<typeof createWorkspaceTools>[number]
 type Declaration = Pick<Tool, 'constrainedSampling' | 'description' | 'name' | 'parameters'>
 
 const declaration = (tool: Tool): Declaration => ({
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   ...(Predicate.isTruthy(tool.constrainedSampling) ? { constrainedSampling: tool.constrainedSampling } : {}),
   description: tool.description,
   name: tool.name,
@@ -48,6 +49,7 @@ const declaration = (tool: Tool): Declaration => ({
 describe('pi workspace tool declarations', () => {
   test('preserves the official declarations and schema enforcement metadata', () => {
     const workspace = workspaceFixture()
+    // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
     const { tools } = createPiTools({ exec: { [CONTAINER_BACKEND]: {} }, workspace })
     const actual = Array.map(createWorkspaceTools(workspace), declaration)
     expect(actual).toStrictEqual(tools)

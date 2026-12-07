@@ -1,8 +1,7 @@
 import { BrowserCrypto } from '@effect/platform-browser'
-import { live } from '@effect/vitest'
+import { expect, live } from '@effect/vitest'
 import { Array, Data, Effect, Layer, Ref, Schema, SemVer } from 'effect'
 import { TestCrypto } from 'effect/testing'
-import { expect } from 'vite-plus/test'
 
 import { ExternalError, InvalidOperation, InvalidSnapshot } from '@/core/feature/workflow/domain/errors'
 import { CommitId, EventId, ExecutionId } from '@/core/feature/workflow/domain/identity'
@@ -18,6 +17,7 @@ const isCommitId = Schema.is(CommitId)
 const isEventId = Schema.is(EventId)
 const isExecutionId = Schema.is(ExecutionId)
 const allEvents = EventRange.All()
+// oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
 const testCrypto = TestCrypto.layer('captured-demo-executor').pipe(Layer.provide(BrowserCrypto.layer))
 
 live.each(versions)('captures demo dependencies once and executes %s without a caller context', (version) =>
@@ -25,6 +25,7 @@ live.each(versions)('captures demo dependencies once and executes %s without a c
     const fixture = yield* d1Fixture
     yield* fixture.seedEffect(runId, version)
     const services = Layer.mergeAll(Layer.succeed(Store, fixture.store), testCrypto)
+    // oxlint-disable-next-line rules/no-effect-provide -- The test harness provides scoped test layers or services.
     const executor = yield* makeDemoExecutor.pipe(Effect.provide(services))
     yield* executor.start(runId)
     const reopened = yield* fixture.freshStore

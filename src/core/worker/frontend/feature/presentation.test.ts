@@ -1,5 +1,5 @@
+import { describe, expect, test } from '@effect/vitest'
 import { Array, Option, Predicate, String } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import type { ExecutionId, NodeId } from '@/core/feature/workflow/domain/identity'
 import type { RunStatus, Shapes } from '@/core/feature/workflow/domain/model'
@@ -32,6 +32,7 @@ const event = (
   eventId: `event_00000000-0000-4000-8000-${String.padStart(idSuffixLength, '0')(`${sequence}`)}`,
   executionId,
   nodeId,
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   payload: {},
   runId,
   sequence,
@@ -82,6 +83,7 @@ describe('workflow events', () => {
     const runEvent: RunEvent = {
       createdAt,
       eventId: 'event_00000000-0000-4000-8000-000000000004',
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       payload: {},
       runId,
       sequence: 1,

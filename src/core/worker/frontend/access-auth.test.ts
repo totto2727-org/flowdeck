@@ -1,6 +1,5 @@
-import { live } from '@effect/vitest'
+import { describe, expect, live, test } from '@effect/vitest'
 import { ConfigProvider, Effect, Function } from 'effect'
-import { describe, expect, test } from 'vite-plus/test'
 
 import { HttpStatus } from '@/share/feature/http/status'
 
@@ -61,6 +60,7 @@ describe('frontend Access admission', () => {
 
 describe('frontend Access environment', () => {
   const invalidAudience = 42
+  // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
   live.each([{}, { FLOWDECK_ACCESS_AUD: '' }, { FLOWDECK_ACCESS_AUD: invalidAudience }])(
     'fails closed when application configuration is missing or invalid: %j',
     (environment) =>
@@ -98,6 +98,7 @@ describe('production Access resource inputs', () => {
 
   live('requires an existing policy rather than creating a fallback', () =>
     Effect.gen(function* () {
+      // oxlint-disable-next-line rules/no-empty-object -- The test fixture or API requires an empty object literal.
       const provider = ConfigProvider.fromUnknown({})
       const error = yield* Effect.flip(accessPolicyId.parse(provider))
       expect(error).toHaveProperty('_tag', 'ConfigError')

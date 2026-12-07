@@ -51,13 +51,17 @@ export const makeD1TestDatabases = Effect.gen(function* () {
 
 export const clientFor = (binding: D1Binding['Service']): Effect.Effect<D1Client['Service']> => {
   const bindingLayer = Layer.succeed(D1Binding, binding)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const clientLayer = NativeD1Client.pipe(Layer.provide(bindingLayer))
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   return D1Client.pipe(Effect.provide(clientLayer))
 }
 
 export const queriesFor = (client: D1Client['Service']): Effect.Effect<Effect.Success<typeof makeD1Queries>> => {
   const clientLayer = Layer.succeed(D1Client, client)
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   const dependencies = AlchemyQueryExecutorLive.pipe(Layer.provideMerge(clientLayer))
+  // oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
   return makeD1Queries.pipe(Effect.provide(dependencies))
 }
 
