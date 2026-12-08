@@ -2,13 +2,19 @@
 
 import { Effect } from 'effect'
 import { Moon, Sun } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
+import type { ReactElement } from 'react'
 
-import { Button } from './components/generated/button'
-import { browserTheme, selectTheme, serverTheme, subscribeTheme } from './theme'
+import { Button } from './components/generated/button.tsx'
+import { browserTheme, selectTheme, serverTheme, subscribeTheme } from './theme.ts'
 
-export function ThemeToggle({ disabled }: { readonly disabled: boolean }) {
+export const ThemeToggle = ({ disabled }: Readonly<{ disabled: boolean }>): ReactElement => {
   const theme = useSyncExternalStore(subscribeTheme, browserTheme, serverTheme)
+  const toggleTheme = useCallback(() => {
+    // oxlint-disable-next-line rules/no-effect-runtime-run -- The click starts an independent browser theme update before the next paint.
+    Effect.runSync(selectTheme(theme === 'dark' ? 'light' : 'dark'))
+  }, [theme])
+
   return (
     <Button
       type='button'
@@ -18,7 +24,7 @@ export function ThemeToggle({ disabled }: { readonly disabled: boolean }) {
       aria-label='Dark mode'
       aria-pressed={theme === 'dark'}
       disabled={disabled}
-      onClick={() => Effect.runSync(selectTheme(theme === 'dark' ? 'light' : 'dark'))}
+      onClick={toggleTheme}
     >
       {theme === 'dark' ? <Moon aria-hidden='true' /> : <Sun aria-hidden='true' />}
       <span>{theme === 'dark' ? 'Dark' : 'Light'}</span>
