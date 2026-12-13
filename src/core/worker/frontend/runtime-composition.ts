@@ -1,7 +1,7 @@
 import { Layer } from 'effect'
 
-import { RuntimeSecurity } from './access'
-import FrontendLive from './frontend'
+import { RuntimeSecurity } from './access.ts'
+import FrontendLive from './frontend.ts'
 
 /**
  * The native Effront bridge imports a runtime-only entry, not the deployment graph.
@@ -14,4 +14,5 @@ import FrontendLive from './frontend'
  * This fixed composition needs no runtime phase or development-mode decision.
  * See alchemy/src/Cloudflare/Workers/WorkerBridge.ts and alchemy/src/Platform.ts.
  */
+// oxlint-disable-next-line rules/no-effect-provide -- This runtime boundary provides service layers at the composition root.
 export const FrontendRuntimeLayer = FrontendLive.pipe(Layer.provide(RuntimeSecurity))

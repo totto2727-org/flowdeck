@@ -1,0 +1,11 @@
+import type { ComponentProps, JSX } from 'react'
+
+import { cn } from '@/core/worker/frontend/feature/lib/utils'
+
+export const CardFooter = ({ className, ...props }: ComponentProps<'div'>): JSX.Element => (
+  <div
+    data-slot='card-footer'
+    className={cn('flex items-center rounded-b-xl border-t bg-muted/50 p-(--card-spacing)', className)}
+    {...props}
+  />
+)
